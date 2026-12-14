@@ -1,31 +1,14 @@
 # Tailskart — online pet store
 
-A complete e-commerce platform for a pet supplies store — *Their everyday, delivered.* Styled to the Tailskart brand book v1.0 (ultramarine `#2438C8`, fold blue `#65B8F2`, DM Sans, lowercase wordmark with the folded-tape edge): customer storefront, admin panel and API, ready to deploy on AWS.
+A complete e-commerce platform for a pet supplies store — *Their everyday, delivered.* Styled to the Tailskart brand book v1.0 (ultramarine `#2438C8`, fold blue `#65B8F2`, DM Sans, lowercase wordmark with the folded-tape edge): customer storefront and API.
 
 ```
 Tailskart/
 ├── client-frontend/   Customer storefront — Next.js 15 (React 19, Tailwind 4), server-rendered for SEO
-├── admin-frontend/    Admin panel — React 19 + Vite SPA (TanStack Query, Tailwind 4)
-├── backend/           REST API — Node 22, Express 5, Prisma 6, PostgreSQL 16
-├── infra/terraform/   AWS infrastructure as code (ECS Fargate, RDS, S3, CloudFront, ALB, Route 53)
-├── .github/workflows/ CI (type-check, tests, builds) and deploy-to-AWS pipelines
-├── docker-compose.yml Run everything locally with Docker
-└── DEPLOYMENT.md      Step-by-step AWS go-live guide
+└── backend/           REST API — Node 22, Express 5, Prisma 6, PostgreSQL 16
 ```
 
-## Architecture
-
-```
-                 ┌──────────── Route 53 ────────────┐
-                 │                                   │
-   tailskart.in / www / api.tailskart.in      admin. / media.tailskart.in
-                 │                                   │
-        Application Load Balancer (HTTPS)       CloudFront
-          │                     │                │        │
-   ECS: storefront (Next.js)  ECS: API ──── S3 (admin) S3 (product photos)
-                                │   │
-                    RDS PostgreSQL   SNS (OTP SMS) · Razorpay (payments)
-```
+## Key Design Decisions
 
 * **Money** is stored as integer **paise** everywhere (₹1 = 100).
 * **Prices, stock, coupons and delivery fees are always computed on the server.** The browser cart is only a list of variant IDs and quantities.
@@ -111,13 +94,6 @@ In development:
 * **Customer OTP codes** are printed in the API terminal (`OTP_PROVIDER=console`).
 * **Online payments** run in test mode (`PAYMENT_PROVIDER=mock`).
 
-### With Docker instead
-
-```bash
-docker compose up --build
-docker compose exec api npm run db:seed
-```
-
 ## Tests
 
 ```bash
@@ -143,5 +119,3 @@ The tests cover:
 * Testimonials (`TESTIMONIALS`) are empty on purpose. Add real customer quotes only.
 * Sample products are illustrative. Replace them with your real catalog, photos and descriptions in the admin panel. To skip them on a fresh database, seed with `SEED_SAMPLE_CATALOG=false`.
 * The "Refer a friend" page is a share page only. There is no referral credit system yet.
-
-See **[DEPLOYMENT.md](DEPLOYMENT.md)** to go live on AWS.
