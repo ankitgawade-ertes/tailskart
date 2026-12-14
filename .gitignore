@@ -26,3 +26,9 @@ backend/private-uploads
 *.zip
 
 *.pem
+
+# hosting / infra (kept local)
+docker-compose.yml
+nginx.conf
+user_data.sh
+mapping.json
