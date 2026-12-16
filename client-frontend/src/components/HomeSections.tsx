@@ -32,8 +32,10 @@ export function PromoTiles({ categories }: { categories: Category[] }) {
               Shop now <ArrowRight className="h-3.5 w-3.5" />
             </span>
             <span className="mt-auto block aspect-[4/3] w-full overflow-hidden rounded-2xl pt-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={t.cat!.imageUrl ?? ""} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
+              {t.cat?.imageUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={t.cat.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-110" />
+              ) : null}
             </span>
           </Link>
         ))}

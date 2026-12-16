@@ -95,9 +95,9 @@ export default function CheckoutPage() {
   };
 
   const finish = (order: Order) => {
+    router.replace(`/order-success?id=${order.number}`);
     clearCart();
     setCoupon(null);
-    router.push(`/order-success?id=${order.number}`);
   };
 
   const collectPayment = async (order: Order, payment: PaymentInfo) => {
@@ -217,8 +217,8 @@ export default function CheckoutPage() {
                 <p className="mt-4 text-sm text-muted">Loading your addresses…</p>
               ) : (
                 <div className="mt-4 space-y-3">
-                  {addresses.map((a) => (
-                    <label key={a.id} className={`flex cursor-pointer gap-3 rounded-2xl border-2 p-4 ${addrId === a.id ? "border-brand bg-accent-soft/40" : "border-line"}`}>
+                  {(addresses ?? []).map((a, idx) => (
+                    <label key={a.id ?? idx} className={`flex cursor-pointer gap-3 rounded-2xl border-2 p-4 ${addrId === a.id ? "border-brand bg-accent-soft/40" : "border-line"}`}>
                       <input type="radio" name="addr" checked={addrId === a.id} onChange={() => setAddrId(a.id)} className="mt-1 accent-[#2438c8]" />
                       <span className="text-sm">
                         <span className="flex items-center gap-2 font-bold">{a.name} <span className="rounded bg-sand px-1.5 py-0.5 text-[10px] uppercase">{a.label}</span></span>
@@ -339,7 +339,7 @@ export default function CheckoutPage() {
                   </label>
                 )}
               </div>
-              <button onClick={placeOrder} disabled={placing || loading || !quote || quote.lines.length === 0} className={`${btn.primary} mt-6 w-full`}>
+              <button onClick={placeOrder} disabled={placing || loading || !quote || (quote.lines?.length ?? 1) === 0} className={`${btn.primary} mt-6 w-full`}>
                 {placing ? "Processing…" : pending ? `Retry payment · ${formatINR(pending.order.total)}` : quote ? `Place order · ${formatINR(quote.total)}` : "Place order"}
               </button>
               <p className="mt-3 text-center text-xs text-muted">

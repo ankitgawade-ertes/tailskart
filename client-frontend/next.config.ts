@@ -18,8 +18,7 @@ const nextConfig: NextConfig = {
   // When the API lives on another domain (e.g. Vercel), proxy it through this one so the
   // session cookie stays first-party. Set API_PROXY_TARGET to the API's URL to turn this on.
   async rewrites() {
-    const target = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
-    if (!target) return [];
+    const target = (process.env.API_PROXY_TARGET || "http://localhost:4000").replace(/\/$/, "");
     return [
       { source: "/v1/:path*", destination: `${target}/v1/:path*` },
       { source: "/uploads/:path*", destination: `${target}/uploads/:path*` },

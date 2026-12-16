@@ -20,7 +20,7 @@ export default function WishlistPage() {
       .catch(() => setItems([]));
   }, [user]);
 
-  const visible = items?.filter((p) => wishlist.includes(p.id)) ?? [];
+  const visible = items?.filter((p) => wishlist?.includes(p.id)) ?? [];
 
   return (
     <div className="container-x">

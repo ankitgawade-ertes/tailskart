@@ -1,0 +1,56 @@
+server:
+  port: ${PORT:4000}
+  compression:
+    enabled: true
+
+spring:
+  application:
+    name: tailskart-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/tailskart}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: update
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    open-in-view: true
+    properties:
+      hibernate:
+        globally_quoted_identifiers: true
+        jdbc:
+          time_zone: UTC
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+tailskart:
+  node-env: ${NODE_ENV:development}
+  cors-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:3001}
+  cookie-domain: ${COOKIE_DOMAIN:}
+  jwt-secret: ${JWT_SECRET:dev-customer-jwt-secret-key-at-least-32-chars-long}
+  admin-jwt-secret: ${ADMIN_JWT_SECRET:dev-admin-jwt-secret-key-at-least-32-chars-long}
+  otp-provider: ${OTP_PROVIDER:test}
+  otp-ttl-seconds: ${OTP_TTL_SECONDS:300}
+  otp-max-per-hour: ${OTP_MAX_PER_HOUR:5}
+  payment-provider: ${PAYMENT_PROVIDER:mock}
+  razorpay-key-id: ${RAZORPAY_KEY_ID:}
+  razorpay-key-secret: ${RAZORPAY_KEY_SECRET:}
+  razorpay-webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  pending-payment-ttl-minutes: ${PENDING_PAYMENT_TTL_MINUTES:30}
+  storage-driver: ${STORAGE_DRIVER:local}
+  public-api-url: ${PUBLIC_API_URL:http://localhost:4000}
+  s3-bucket: ${S3_BUCKET:}
+  private-s3-bucket: ${PRIVATE_S3_BUCKET:}
+  care-branches: ${CARE_BRANCHES:Pune — Baner}
+  media-cdn-url: ${MEDIA_CDN_URL:}
+  aws-region: ${AWS_REGION:ap-south-1}
+  free-shipping-min: ${FREE_SHIPPING_MIN:49900}
+  shipping-fee: ${SHIPPING_FEE:4900}
+  express-fee: ${EXPRESS_FEE:4900}
+  cod-min: ${COD_MIN:29900}
+  cod-max: ${COD_MAX:500000}
+  same-day-prefixes: ${SAME_DAY_PREFIXES:560}
+  cod-enabled: ${COD_ENABLED:true}

@@ -1,0 +1,54 @@
+package com.tailskart.controller;
+
+import com.tailskart.entity.AdminUser;
+import com.tailskart.entity.Enums;
+import com.tailskart.repository.AdminUserRepository;
+import com.tailskart.repository.ProductRepository;
+import com.tailskart.security.AuthContext;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/v1/admin")
+public class AdminToolsController {
+    private final AdminUserRepository adminRepo;
+    private final ProductRepository productRepo;
+    private final AuthContext auth;
+    private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+
+    public AdminToolsController(AdminUserRepository adminRepo, ProductRepository productRepo, AuthContext auth) {
+        this.adminRepo = adminRepo;
+        this.productRepo = productRepo;
+        this.auth = auth;
+    }
+
+    @GetMapping("/staff")
+    public Map<String, Object> listStaff(HttpServletRequest req) {
+        auth.requireAdmin(req, Enums.AdminRole.SUPER_ADMIN);
+        var list = adminRepo.findAllByOrderByCreatedAtAsc().stream()
+                .map(a -> Map.of("id", a.getId(), "email", a.getEmail(), "name", a.getName(), "role", a.getRole(), "isActive", a.getIsActive()))
+                .toList();
+        return Map.of("staff", list);
+    }
+
+    @PostMapping("/staff")
+    public Map<String, Object> createStaff(@RequestBody Map<String, String> body, HttpServletRequest req) {
+        auth.requireAdmin(req, Enums.AdminRole.SUPER_ADMIN);
+        AdminUser u = new AdminUser();
+        u.setEmail(body.get("email").trim().toLowerCase());
+        u.setName(body.get("name").trim());
+        u.setPasswordHash(encoder.encode(body.get("password")));
+        u.setRole(Enums.AdminRole.valueOf(body.getOrDefault("role", "STAFF")));
+        adminRepo.save(u);
+        return Map.of("staff", Map.of("id", u.getId(), "email", u.getEmail(), "name", u.getName(), "role", u.getRole()));
+    }
+
+    @GetMapping("/products/export")
+    public Map<String, Object> exportProducts(HttpServletRequest req) {
+        auth.requireStaff(req);
+        return Map.of("products", productRepo.findAll());
+    }
+}

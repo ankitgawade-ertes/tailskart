@@ -88,7 +88,7 @@ export default function Header({ categories, breeds }: { categories: Category[];
             </button>
             <Link href="/wishlist" className="relative hidden h-10 w-10 place-items-center rounded-full hover:bg-white/10 sm:grid" aria-label="Wishlist">
               <Heart className="h-5 w-5 text-white" />
-              {wishlist.length > 0 && <Dot n={wishlist.length} />}
+              {(wishlist?.length ?? 0) > 0 && <Dot n={wishlist.length} />}
             </Link>
             <Link href={user ? "/account" : "/login"} className="flex h-10 items-center gap-2 rounded-full px-2.5 hover:bg-white/10" aria-label="Account">
               <User className="h-5 w-5 text-white" />
@@ -243,6 +243,8 @@ function SearchBox() {
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => setFocus(true)}
           onBlur={() => setTimeout(() => setFocus(false), 150)}
+          id="header-search"
+          name="q"
           placeholder="Search food, treats, toys, brands…"
           className="h-11 w-full bg-transparent px-3 text-sm outline-none placeholder:text-muted/80"
           aria-label="Search products"

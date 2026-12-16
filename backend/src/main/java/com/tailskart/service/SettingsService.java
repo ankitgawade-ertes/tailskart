@@ -1,0 +1,89 @@
+package com.tailskart.service;
+
+import com.tailskart.config.TailskartProperties;
+import com.tailskart.entity.Setting;
+import com.tailskart.repository.SettingRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@Service
+public class SettingsService {
+    private final SettingRepository settingRepo;
+    private final TailskartProperties props;
+
+    public SettingsService(SettingRepository settingRepo, TailskartProperties props) {
+        this.settingRepo = settingRepo;
+        this.props = props;
+    }
+
+    public Map<String, Object> getStoreSettings() {
+        Map<String, Object> store = new LinkedHashMap<>();
+        store.put("name", "Tailskart");
+
+        Map<String, Object> shipping = new LinkedHashMap<>();
+        shipping.put("freeShippingMin", props.getFreeShippingMin());
+        shipping.put("shippingFee", props.getShippingFee());
+        shipping.put("expressFee", props.getExpressFee());
+        shipping.put("codMin", props.getCodMin());
+        shipping.put("codMax", props.getCodMax());
+        shipping.put("codEnabled", props.isCodEnabled());
+
+        Map<String, Object> cod = new LinkedHashMap<>();
+        cod.put("min", props.getCodMin());
+        cod.put("max", props.getCodMax());
+        cod.put("enabled", props.isCodEnabled());
+
+        Map<String, Object> social = new LinkedHashMap<>();
+        social.put("instagram", "");
+        social.put("facebook", "");
+        social.put("youtube", "");
+        social.put("x", "");
+
+        Map<String, Object> loyalty = new LinkedHashMap<>();
+        loyalty.put("earnRate", 1);
+        loyalty.put("redeemValue", 100);
+        loyalty.put("referralBonusPoints", 100);
+
+        Map<String, Object> payments = new LinkedHashMap<>();
+        payments.put("provider", props.getPaymentProvider());
+
+        Map<String, Object> defaults = new LinkedHashMap<>();
+        defaults.put("store", store);
+        defaults.put("shipping", shipping);
+        defaults.put("cod", cod);
+        defaults.put("social", social);
+        defaults.put("announcements", java.util.List.of());
+        defaults.put("loyalty", loyalty);
+        defaults.put("payments", payments);
+        defaults.put("freeShippingMin", props.getFreeShippingMin());
+        defaults.put("shippingFee", props.getShippingFee());
+        defaults.put("expressFee", props.getExpressFee());
+        defaults.put("codMin", props.getCodMin());
+        defaults.put("codMax", props.getCodMax());
+        defaults.put("codEnabled", props.isCodEnabled());
+        defaults.put("loyaltyRedeemValue", 100);
+
+        settingRepo.findById("store").ifPresent(s -> {
+            if (s.getValue() instanceof Map<?, ?> m) {
+                m.forEach((k, v) -> defaults.put(String.valueOf(k), v));
+            }
+        });
+        return defaults;
+    }
+
+    public Map<String, Object> updateStoreSettings(Map<String, Object> patch, String adminId) {
+        Map<String, Object> current = getStoreSettings();
+        current.putAll(patch);
+        Setting s = settingRepo.findById("store").orElseGet(() -> {
+            Setting ns = new Setting();
+            ns.setKey("store");
+            return ns;
+        });
+        s.setValue(current);
+        s.setUpdatedBy(adminId);
+        settingRepo.save(s);
+        return current;
+    }
+}

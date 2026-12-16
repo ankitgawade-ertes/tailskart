@@ -60,7 +60,7 @@ export function BuyBox({ product }: { product: ProductDetail }) {
   const v = product.variants[vi];
   if (!v) return <p className="text-muted">This product is currently unavailable.</p>;
   const off = discountPct(v);
-  const saved = wishlist.includes(product.id);
+  const saved = wishlist?.includes(product.id) ?? false;
   const maxQty = Math.max(1, Math.min(10, v.stock));
 
   const checkPin = async () => {
@@ -239,6 +239,8 @@ export function BuyBox({ product }: { product: ProductDetail }) {
             onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
             onKeyDown={(e) => e.key === "Enter" && checkPin()}
             inputMode="numeric"
+            id="product-pincode"
+            name="pincode"
             placeholder="Enter pincode"
             aria-label="Pincode"
             className={input}

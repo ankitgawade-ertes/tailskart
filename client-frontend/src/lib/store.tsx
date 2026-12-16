@@ -175,8 +175,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         router.push(`/login?next=${encodeURIComponent(pathname)}`);
         return;
       }
-      const has = wishlist.includes(productId);
-      setWishlist((prev) => (has ? prev.filter((x) => x !== productId) : [...prev, productId]));
+      const has = (wishlist ?? []).includes(productId);
+      setWishlist((prev = []) => (has ? prev.filter((x) => x !== productId) : [...prev, productId]));
       showToast(has ? "Removed from wishlist" : "Saved to wishlist");
       api(`/me/wishlist/${productId}`, { method: has ? "DELETE" : "PUT" }).catch(() => {
         setWishlist((prev) => (has ? [...prev, productId] : prev.filter((x) => x !== productId)));

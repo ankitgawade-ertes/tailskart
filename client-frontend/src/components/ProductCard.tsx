@@ -24,7 +24,7 @@ export default function ProductCard({ product }: { product: Product }) {
   if (!v) return null;
   const off = discountPct(v);
   const inCart = cart.find((c) => c.variantId === v.id);
-  const saved = wishlist.includes(product.id);
+  const saved = wishlist?.includes(product.id) ?? false;
   const unit = per100g(v);
   const allOut = product.variants.every((x) => !x.inStock);
 
