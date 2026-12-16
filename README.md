@@ -5,7 +5,7 @@ A complete e-commerce platform for a pet supplies store — *Their everyday, del
 ```
 Tailskart/
 ├── client-frontend/   Customer storefront — Next.js 15 (React 19, Tailwind 4), server-rendered for SEO
-└── backend/           REST API — Node 22, Express 5, Prisma 6, PostgreSQL 16
+└── backend/           REST API — Java 25, Spring Boot 4.0.1, Spring Data JPA (Hibernate 7), PostgreSQL
 ```
 
 ## Key Design Decisions
@@ -53,11 +53,20 @@ Tailskart/
 
 ## Run locally (no Docker needed)
 
-Requires Node.js 22+.
+Requires **Java 25+**, **Maven 3.9+**, **PostgreSQL**, and **Node.js 20+**.
 
 ```bash
-# 1. API + database
-cd backend
+# 1. Start the Spring Boot 4.0.1 backend (port 4000)
+mvn -f backend/pom.xml spring-boot:run
+
+# 2. Start the Next.js storefront (port 3000, proxies /v1/* to localhost:4000)
+cd client-frontend
+npm install
+npm run dev
+```
+
+- **Default OTP (dev/test mode):** `123456`
+- **Database:** `jdbc:postgresql://localhost:5432/tailskart` (configurable via `DATABASE_URL`, `DB_USER`, `DB_PASSWORD` in `backend/src/main/resources/application.yml`).
 npm install
 cp .env.example .env
 npm run db:local          # starts a local PostgreSQL on port 5433 — leave this terminal open
