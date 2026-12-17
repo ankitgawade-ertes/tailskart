@@ -50,6 +50,10 @@ public class Variant {
 
     private String imageUrl;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String images = "[]";
+
     @Column(nullable = false)
     private Integer lowStockAt = 5;
 
@@ -103,6 +107,9 @@ public class Variant {
     public void setOptions(String options) { this.options = options; }
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    @com.fasterxml.jackson.annotation.JsonRawValue
+    public String getImages() { return images != null ? images : "[]"; }
+    public void setImages(String images) { this.images = images; }
     public Integer getLowStockAt() { return lowStockAt; }
     public void setLowStockAt(Integer lowStockAt) { this.lowStockAt = lowStockAt; }
     public String getLocation() { return location; }

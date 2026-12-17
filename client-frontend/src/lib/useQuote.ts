@@ -34,14 +34,15 @@ export function useQuote(opts: { pincode?: string | null; speed?: "STANDARD" | "
     })
       .then((q) => {
         setQuote(q);
+        const lines = q?.lines ?? [];
         const changed =
-          q.lines.length !== cart.length ||
-          q.lines.some((l) => {
+          lines.length !== cart.length ||
+          lines.some((l) => {
             const c = cart.find((x) => x.variantId === l.variantId);
             return !c || c.qty !== l.qty || c.snap.price !== l.price || c.snap.mrp !== l.mrp || c.snap.stock !== l.stock;
           });
-        if (changed) syncCart(q.lines);
-        if (coupon && q.couponError) setCoupon(null);
+        if (changed && Array.isArray(q?.lines)) syncCart(lines);
+        if (coupon && q?.couponError) setCoupon(null);
       })
       .catch((e) => (e as Error).name !== "AbortError" && setError((e as Error).message))
       .finally(() => setLoading(false));

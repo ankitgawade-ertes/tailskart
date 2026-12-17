@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Heart, Share2, Truck, BadgeCheck, RotateCcw, Banknote, MapPin, Zap, ChevronDown, Check, Minus, Plus, Tag, Star } from "lucide-react";
 import ProductArt from "./ProductArt";
 import { Countdown } from "./HomeBits";
@@ -13,7 +13,32 @@ import { useStore } from "@/lib/store";
 
 export function Gallery({ product }: { product: ProductDetail }) {
   const [i, setI] = useState(0);
-  const imgs = product.images;
+  const [variantImgs, setVariantImgs] = useState<{ id: string; url: string; alt: string }[] | null>(() => {
+    const first = product.variants.find((v) => v.inStock) ?? product.variants[0] as (typeof product.variants[0] & { images?: string[] }) | undefined;
+    const arr = (first as { images?: string[] } | undefined)?.images;
+    if (arr && arr.length > 0) return arr.map((url, idx) => ({ id: `${first!.id}-${idx}`, url, alt: product.name }));
+    return null;
+  });
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const v = (e as CustomEvent).detail as { id: string; imageUrl?: string; images?: string[] } | undefined;
+      if (v?.images && v.images.length > 0) {
+        setVariantImgs(v.images.map((url, idx) => ({ id: `${v.id}-${idx}`, url, alt: product.name })));
+        setI(0);
+      } else if (v?.imageUrl) {
+        setVariantImgs([{ id: v.id, url: v.imageUrl, alt: product.name }]);
+        setI(0);
+      } else {
+        setVariantImgs(null);
+        setI(0);
+      }
+    };
+    window.addEventListener("tk-variant-change", handler);
+    return () => window.removeEventListener("tk-variant-change", handler);
+  }, [product.name]);
+
+  const imgs = variantImgs ?? product.images;
   if (!imgs.length) {
     return (
       <div className="relative overflow-hidden rounded-[28px] bg-white shadow-soft">
@@ -58,6 +83,9 @@ export function BuyBox({ product }: { product: ProductDetail }) {
   const [pinErr, setPinErr] = useState("");
   const [offersOpen, setOffersOpen] = useState(false);
   const v = product.variants[vi];
+  useEffect(() => {
+    if (v) window.dispatchEvent(new CustomEvent("tk-variant-change", { detail: v }));
+  }, [v]);
   if (!v) return <p className="text-muted">This product is currently unavailable.</p>;
   const off = discountPct(v);
   const saved = wishlist?.includes(product.id) ?? false;

@@ -35,15 +35,29 @@ public class AdminToolsController {
     }
 
     @PostMapping("/staff")
-    public Map<String, Object> createStaff(@RequestBody Map<String, String> body, HttpServletRequest req) {
+    public Map<String, Object> createStaff(@RequestBody Map<String, Object> body, HttpServletRequest req) {
         auth.requireAdmin(req, Enums.AdminRole.SUPER_ADMIN);
         AdminUser u = new AdminUser();
-        u.setEmail(body.get("email").trim().toLowerCase());
-        u.setName(body.get("name").trim());
-        u.setPasswordHash(encoder.encode(body.get("password")));
-        u.setRole(Enums.AdminRole.valueOf(body.getOrDefault("role", "STAFF")));
+        u.setEmail(String.valueOf(body.getOrDefault("email", "")).trim().toLowerCase());
+        u.setName(String.valueOf(body.getOrDefault("name", "")).trim());
+        u.setPasswordHash(encoder.encode(String.valueOf(body.getOrDefault("password", "staff123"))));
+        u.setRole(Enums.AdminRole.valueOf(String.valueOf(body.getOrDefault("role", "STAFF"))));
         adminRepo.save(u);
         return Map.of("staff", Map.of("id", u.getId(), "email", u.getEmail(), "name", u.getName(), "role", u.getRole()));
+    }
+
+    @DeleteMapping("/staff/{id}")
+    public Map<String, Object> deleteStaff(@PathVariable String id, HttpServletRequest req) {
+        AdminUser actor = auth.requireAdmin(req, Enums.AdminRole.ADMIN);
+        if (actor.getId().equals(id)) {
+            throw com.tailskart.exception.ApiException.badRequest("You cannot remove your own account");
+        }
+        AdminUser target = adminRepo.findById(id).orElseThrow(() -> com.tailskart.exception.ApiException.notFound("Staff not found"));
+        if (actor.getRole() == Enums.AdminRole.ADMIN && target.getRole() != Enums.AdminRole.STAFF) {
+            throw com.tailskart.exception.ApiException.forbidden("Admins can only remove STAFF accounts");
+        }
+        adminRepo.delete(target);
+        return Map.of("ok", true);
     }
 
     @GetMapping("/products/export")

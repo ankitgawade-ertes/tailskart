@@ -138,7 +138,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               mrp: v.mrp,
               kind: product.kind,
               tint: product.tint,
-              image: product.images[0]?.url ?? null,
+              image: (v as { images?: string[]; imageUrl?: string }).images?.[0] ?? (v as { imageUrl?: string }).imageUrl ?? product.images[0]?.url ?? null,
               stock: v.stock,
             },
           },

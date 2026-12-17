@@ -36,7 +36,7 @@ export default function CartPage() {
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <div className="space-y-3 lg:col-span-2">
-            {quote?.issues.map((i) => (
+            {quote?.issues?.map((i) => (
               <p key={i.variantId} className="flex items-center gap-2 rounded-2xl bg-brand-soft px-4 py-3 text-sm text-brand">
                 <AlertCircle className="h-4 w-4" /> {i.message} — we’ve updated your cart.
               </p>

@@ -222,7 +222,9 @@ export default function CheckoutPage() {
                       <input type="radio" name="addr" checked={addrId === a.id} onChange={() => setAddrId(a.id)} className="mt-1 accent-[#2438c8]" />
                       <span className="text-sm">
                         <span className="flex items-center gap-2 font-bold">{a.name} <span className="rounded bg-sand px-1.5 py-0.5 text-[10px] uppercase">{a.label}</span></span>
-                        <span className="block text-ink/70">{a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.state} – {a.pincode}</span>
+                        <span className="block text-ink/70">
+                          {[a.line1, a.line2, a.city, a.state].map((s) => s?.trim().replace(/,+$/, "")).filter(Boolean).join(", ")} – {a.pincode}
+                        </span>
                         <span className="block text-ink/70">Phone: {a.phone}</span>
                       </span>
                     </label>

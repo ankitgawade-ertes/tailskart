@@ -20,6 +20,10 @@ public class Product {
     @Id
     private String id;
 
+    @org.hibernate.annotations.Generated
+    @Column(unique = true, insertable = false, updatable = false, columnDefinition = "serial")
+    private Integer seq;
+
     @Column(unique = true, nullable = false)
     private String slug;
 
@@ -124,6 +128,8 @@ public class Product {
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
+    public Integer getSeq() { return seq; }
+    public void setSeq(Integer seq) { this.seq = seq; }
     public String getSlug() { return slug; }
     public void setSlug(String slug) { this.slug = slug; }
     public String getName() { return name; }
@@ -141,7 +147,8 @@ public class Product {
     public void setDescription(String description) { this.description = description; }
     public String[] getHighlights() { return highlights; }
     public void setHighlights(String[] highlights) { this.highlights = highlights; }
-    public String getSpecs() { return specs; }
+    @com.fasterxml.jackson.annotation.JsonRawValue
+    public String getSpecs() { return specs != null ? specs : "[]"; }
     public void setSpecs(String specs) { this.specs = specs; }
     public String getBadge() { return badge; }
     public void setBadge(String badge) { this.badge = badge; }
@@ -155,7 +162,8 @@ public class Product {
     public void setDiet(String diet) { this.diet = diet; }
     public String getFlavour() { return flavour; }
     public void setFlavour(String flavour) { this.flavour = flavour; }
-    public String getOptions() { return options; }
+    @com.fasterxml.jackson.annotation.JsonRawValue
+    public String getOptions() { return options != null ? options : "[]"; }
     public void setOptions(String options) { this.options = options; }
     public String getVideoUrl() { return videoUrl; }
     public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }

@@ -42,6 +42,7 @@ public class SettingsService {
         social.put("x", "");
 
         Map<String, Object> loyalty = new LinkedHashMap<>();
+        loyalty.put("enabled", true);
         loyalty.put("earnRate", 1);
         loyalty.put("redeemValue", 100);
         loyalty.put("referralBonusPoints", 100);
@@ -66,9 +67,12 @@ public class SettingsService {
         defaults.put("loyaltyRedeemValue", 100);
 
         settingRepo.findById("store").ifPresent(s -> {
-            if (s.getValue() instanceof Map<?, ?> m) {
-                m.forEach((k, v) -> defaults.put(String.valueOf(k), v));
-            }
+            try {
+                if (s.getValue() != null && !s.getValue().isBlank()) {
+                    Map<?, ?> m = new tools.jackson.databind.ObjectMapper().readValue(s.getValue(), Map.class);
+                    m.forEach((k, v) -> defaults.put(String.valueOf(k), v));
+                }
+            } catch (Exception ignored) {}
         });
         return defaults;
     }
@@ -81,7 +85,11 @@ public class SettingsService {
             ns.setKey("store");
             return ns;
         });
-        s.setValue(current);
+        try {
+            s.setValue(new tools.jackson.databind.ObjectMapper().writeValueAsString(current));
+        } catch (Exception e) {
+            s.setValue("{}");
+        }
         s.setUpdatedBy(adminId);
         settingRepo.save(s);
         return current;

@@ -64,6 +64,7 @@ export default function AccountPage() {
           ["Orders", summary?.orders ?? "—", "/account/orders"],
           ["Pets", pets?.length ?? 0, "#pets"],
           ["Wishlist", summary?.wishlist ?? "—", "/wishlist"],
+          ["Points", user?.points ?? 0, "#points"],
         ].map(([l, v, href]) => (
           <Link key={l as string} href={href as string} className="rounded-3xl bg-white p-5 shadow-soft transition hover:shadow-lift">
             <p className="text-sm text-muted">{l}</p>

@@ -75,9 +75,13 @@ public class OrderController {
         resp.put("shippingFee", res.shippingFee());
         resp.put("total", res.total());
         resp.put("couponCode", res.couponCode() != null ? res.couponCode() : "");
+        if (res.couponCode() != null) {
+            resp.put("coupon", Map.of("code", res.couponCode()));
+        }
         resp.put("issues", List.of());
         resp.put("cod", Map.of("available", true));
         resp.put("delivery", Map.of("serviceable", true, "deliverable", true, "sameDay", false, "etaDays", List.of(2, 4)));
+        resp.put("points", Map.of("balance", c != null ? c.getPoints() : 0));
         return resp;
     }
 
@@ -180,6 +184,14 @@ public class OrderController {
 
         if (priced.pointsRedeemed() > 0) {
             loyaltyService.deductPoints(c.getId(), priced.pointsRedeemed(), Enums.PointReason.REDEEM, "Redeemed on order", o.getId(), c.getId());
+        }
+        Map<String, Object> storeSettings = settingsService.getStoreSettings();
+        int earnRate = ((Number) storeSettings.getOrDefault("loyaltyEarnRate", 1)).intValue();
+        int earned = (priced.total() / 10000) * Math.max(0, earnRate);
+        if (earned > 0) {
+            o.setPointsEarned(earned);
+            orderRepo.save(o);
+            loyaltyService.awardPoints(c.getId(), earned, Enums.PointReason.ORDER, "Earned on order " + o.getNumber(), o.getId(), null, c.getId());
         }
         if (priced.couponCode() != null) {
             couponRepo.findByCodeIgnoreCase(priced.couponCode()).ifPresent(cp -> {

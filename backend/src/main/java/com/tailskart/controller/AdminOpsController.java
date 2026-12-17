@@ -116,12 +116,40 @@ public class AdminOpsController {
         return Map.of("coupons", couponRepo.findAllByOrderByCreatedAtDesc());
     }
 
+    @GetMapping("/coupons/shipping-config")
+    public Map<String, Object> getShippingConfig(HttpServletRequest req) {
+        auth.requireStaff(req);
+        return settingsService.getStoreSettings();
+    }
+
+    @GetMapping("/analytics/traffic")
+    public Map<String, Object> getTraffic(HttpServletRequest req, @RequestParam(defaultValue = "7") int days) {
+        auth.requireStaff(req);
+        return Map.of("days", days, "visits", 0, "orders", orderRepo.count(), "series", List.of());
+    }
+
     @PostMapping("/coupons")
     public Map<String, Object> createCoupon(@RequestBody Coupon body, HttpServletRequest req) {
         auth.requireAdmin(req, Enums.AdminRole.ADMIN);
         body.setId(null);
         body.setCode(body.getCode().trim().toUpperCase());
         return Map.of("coupon", couponRepo.save(body));
+    }
+
+    @PatchMapping("/coupons/{id}")
+    public Map<String, Object> updateCoupon(@PathVariable String id, @RequestBody Coupon body, HttpServletRequest req) {
+        auth.requireAdmin(req, Enums.AdminRole.ADMIN);
+        Coupon c = couponRepo.findById(id).orElseThrow(() -> ApiException.notFound("Coupon not found"));
+        if (body.getCode() != null) c.setCode(body.getCode().trim().toUpperCase());
+        if (body.getType() != null) c.setType(body.getType());
+        if (body.getValue() != null) c.setValue(body.getValue());
+        c.setBuyQty(body.getBuyQty());
+        c.setGetQty(body.getGetQty());
+        if (body.getScope() != null) c.setScope(body.getScope());
+        if (body.getScopeIds() != null) c.setScopeIds(body.getScopeIds());
+        if (body.getFirstOrderOnly() != null) c.setFirstOrderOnly(body.getFirstOrderOnly());
+        c.setBadgeText(body.getBadgeText());
+        return Map.of("coupon", couponRepo.save(c));
     }
 
     @DeleteMapping("/coupons/{id}")

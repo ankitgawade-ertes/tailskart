@@ -13,7 +13,7 @@ public class Setting {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", nullable = false)
-    private Object value;
+    private String value = "{}";
 
     private String updatedBy;
 
@@ -28,8 +28,9 @@ public class Setting {
 
     public String getKey() { return key; }
     public void setKey(String key) { this.key = key; }
-    public Object getValue() { return value; }
-    public void setValue(Object value) { this.value = value; }
+    @com.fasterxml.jackson.annotation.JsonRawValue
+    public String getValue() { return value; }
+    public void setValue(String value) { this.value = value; }
     public String getUpdatedBy() { return updatedBy; }
     public void setUpdatedBy(String updatedBy) { this.updatedBy = updatedBy; }
     public Instant getUpdatedAt() { return updatedAt; }

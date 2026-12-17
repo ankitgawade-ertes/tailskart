@@ -22,16 +22,18 @@ public class AdminCatalogController {
     private final CategoryRepository categoryRepo;
     private final BreedRepository breedRepo;
     private final ProductRepository productRepo;
+    private final ProductImageRepository imageRepo;
     private final VariantRepository variantRepo;
     private final StockService stockService;
     private final StorageService storage;
     private final AuthContext auth;
 
     public AdminCatalogController(CategoryRepository categoryRepo, BreedRepository breedRepo, ProductRepository productRepo,
-                                  VariantRepository variantRepo, StockService stockService, StorageService storage, AuthContext auth) {
+                                  ProductImageRepository imageRepo, VariantRepository variantRepo, StockService stockService, StorageService storage, AuthContext auth) {
         this.categoryRepo = categoryRepo;
         this.breedRepo = breedRepo;
         this.productRepo = productRepo;
+        this.imageRepo = imageRepo;
         this.variantRepo = variantRepo;
         this.stockService = stockService;
         this.storage = storage;
@@ -80,34 +82,97 @@ public class AdminCatalogController {
     }
 
     @GetMapping("/products")
-    public Map<String, Object> listProducts(HttpServletRequest req, @RequestParam(defaultValue = "1") int page) {
+    public Map<String, Object> listProducts(HttpServletRequest req, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "500") int limit) {
         auth.requireStaff(req);
-        var res = productRepo.findAll(PageRequest.of(Math.max(0, page - 1), 30, Sort.by(Sort.Direction.DESC, "createdAt")));
-        return Map.of("products", res.getContent(), "total", res.getTotalElements());
+        var res = productRepo.findAll(PageRequest.of(Math.max(0, page - 1), Math.min(500, Math.max(1, limit)), Sort.by(Sort.Direction.DESC, "createdAt")));
+        return Map.of("items", res.getContent(), "products", res.getContent(), "total", res.getTotalElements());
+    }
+
+    @GetMapping("/products/inventory")
+    public Map<String, Object> listInventory(HttpServletRequest req) {
+        auth.requireStaff(req);
+        var all = productRepo.findAll();
+        return Map.of("items", all, "products", all);
     }
 
     @PostMapping("/products")
     @Transactional
-    public Map<String, Object> createProduct(@RequestBody Product body, HttpServletRequest req) {
+    public Map<String, Object> createProduct(@RequestBody Map<String, Object> body, HttpServletRequest req) {
         auth.requireAdmin(req, Enums.AdminRole.ADMIN);
-        body.setId(null);
-        Product saved = productRepo.save(body);
-        return Map.of("product", saved);
+        Product p = new Product();
+        applyProductFields(p, body);
+        Product saved = productRepo.save(p);
+        syncProductImagesAndVariants(saved, body);
+        return Map.of("product", productRepo.save(saved));
     }
 
     @PatchMapping("/products/{id}")
     @Transactional
-    public Map<String, Object> updateProduct(@PathVariable String id, @RequestBody Product body, HttpServletRequest req) {
+    public Map<String, Object> updateProduct(@PathVariable String id, @RequestBody Map<String, Object> body, HttpServletRequest req) {
         auth.requireAdmin(req, Enums.AdminRole.ADMIN);
         Product p = productRepo.findById(id).orElseThrow(() -> ApiException.notFound("Product not found"));
-        if (body.getName() != null) p.setName(body.getName());
-        if (body.getBrand() != null) p.setBrand(body.getBrand());
-        if (body.getStatus() != null) p.setStatus(body.getStatus());
-        if (body.getDescription() != null) p.setDescription(body.getDescription());
-        if (body.getCategoryId() != null) p.setCategoryId(body.getCategoryId());
-        if (body.getPet() != null) p.setPet(body.getPet());
-        if (body.getBadge() != null) p.setBadge(body.getBadge());
+        applyProductFields(p, body);
+        syncProductImagesAndVariants(p, body);
         return Map.of("product", productRepo.save(p));
+    }
+
+    private void applyProductFields(Product p, Map<String, Object> body) {
+        if (body.get("name") != null) p.setName(String.valueOf(body.get("name")));
+        if (body.get("slug") != null) p.setSlug(String.valueOf(body.get("slug")));
+        if (body.get("brand") != null) p.setBrand(String.valueOf(body.get("brand")));
+        if (body.get("status") != null) p.setStatus(Enums.ProductStatus.valueOf(String.valueOf(body.get("status")).toUpperCase()));
+        if (body.get("description") != null) p.setDescription(String.valueOf(body.get("description")));
+        if (body.get("categoryId") != null) p.setCategoryId(String.valueOf(body.get("categoryId")));
+        if (body.get("pet") != null) p.setPet(Enums.Pet.valueOf(String.valueOf(body.get("pet")).toUpperCase()));
+        if (body.get("badge") != null) p.setBadge(String.valueOf(body.get("badge")));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void syncProductImagesAndVariants(Product p, Map<String, Object> body) {
+        int imgOrder = 0;
+        if (body.get("imageUrl") instanceof String imgUrl && !imgUrl.isBlank()) {
+            imageRepo.deleteByProductId(p.getId());
+            ProductImage pi = new ProductImage();
+            pi.setProductId(p.getId());
+            pi.setUrl(imgUrl);
+            pi.setAlt(p.getName());
+            pi.setSortOrder(imgOrder++);
+            imageRepo.save(pi);
+        }
+        if (body.get("variants") instanceof java.util.List<?> list && !list.isEmpty()) {
+            int minPrice = Integer.MAX_VALUE;
+            int maxDiscount = 0;
+            int idx = 0;
+            for (Object item : list) {
+                if (!(item instanceof Map<?, ?> m)) continue;
+                String vid = m.get("id") != null ? String.valueOf(m.get("id")) : null;
+                Variant v = (vid != null && !vid.isBlank()) ? variantRepo.findById(vid).orElseGet(Variant::new) : new Variant();
+                v.setProductId(p.getId());
+                if (m.get("label") != null) v.setLabel(String.valueOf(m.get("label")));
+                if (m.get("sku") != null && !String.valueOf(m.get("sku")).isBlank()) v.setSku(String.valueOf(m.get("sku")));
+                int price = m.get("price") instanceof Number n ? n.intValue() : 0;
+                int mrp = m.get("mrp") instanceof Number n ? n.intValue() : price;
+                int stock = m.get("stock") instanceof Number n ? n.intValue() : 0;
+                v.setPrice(price);
+                v.setMrp(mrp);
+                v.setStock(stock);
+                v.setSortOrder(idx++);
+                v.setIsActive(true);
+                if (m.get("imageUrl") != null && !String.valueOf(m.get("imageUrl")).isBlank()) {
+                    v.setImageUrl(String.valueOf(m.get("imageUrl")));
+                }
+                if (m.get("images") instanceof java.util.List<?> vImgs) {
+                    try {
+                        v.setImages(new tools.jackson.databind.ObjectMapper().writeValueAsString(vImgs));
+                    } catch (Exception ignored) {}
+                }
+                variantRepo.save(v);
+                if (price > 0 && price < minPrice) minPrice = price;
+                if (mrp > price) maxDiscount = Math.max(maxDiscount, Math.round((mrp - price) * 100f / mrp));
+            }
+            if (minPrice != Integer.MAX_VALUE) p.setMinPrice(minPrice);
+            p.setMaxDiscount(maxDiscount);
+        }
     }
 
     @DeleteMapping("/products/{id}")
