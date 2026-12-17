@@ -5,6 +5,7 @@ A complete e-commerce platform for a pet supplies store — *Their everyday, del
 ```
 Tailskart/
 ├── client-frontend/   Customer storefront — Next.js 15 (React 19, Tailwind 4), server-rendered for SEO
+├── admin-frontend/    Admin portal — React 18 + Vite (port 3001, proxies /v1/* to localhost:4000)
 └── backend/           REST API — Java 25, Spring Boot 4.0.1, Spring Data JPA (Hibernate 7), PostgreSQL
 ```
 
@@ -63,9 +64,15 @@ mvn -f backend/pom.xml spring-boot:run
 cd client-frontend
 npm install
 npm run dev
+
+# 3. Start the Admin Portal (port 3001, proxies /v1/* to localhost:4000)
+cd admin-frontend
+npm install
+npm run dev
 ```
 
-- **Default OTP (dev/test mode):** `123456`
+- **Default Storefront OTP (dev/test mode):** `123456`
+- **Admin Portal Login:** `admin@gmail.com` / OTP `123456`
 - **Database:** `jdbc:postgresql://localhost:5432/tailskart` (configurable via `DATABASE_URL`, `DB_USER`, `DB_PASSWORD` in `backend/src/main/resources/application.yml`).
 npm install
 cp .env.example .env
