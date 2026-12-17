@@ -81,6 +81,7 @@ export interface Customer {
   phone: string;
   name: string | null;
   email: string | null;
+  points?: number;
   createdAt: string;
 }
 
