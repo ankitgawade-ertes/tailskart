@@ -42,6 +42,12 @@ public class CatalogController {
         return Map.of("items", list);
     }
 
+    @GetMapping("/categories/{slug}")
+    public Category getCategory(@PathVariable String slug) {
+        return categoryRepo.findBySlug(slug)
+                .orElseThrow(() -> ApiException.notFound("Category not found."));
+    }
+
     @GetMapping("/breeds")
     public Map<String, Object> listBreeds(@RequestParam(required = false) Enums.Pet pet) {
         List<Breed> list = pet != null
