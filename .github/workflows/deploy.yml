@@ -67,7 +67,7 @@ jobs:
             --timeout-seconds 600 \
             --parameters 'commands=[
               "set -e",
-              "flock -x /tmp/tailskart-deploy.lock -c \"su - ubuntu -c '\''cd /opt/tailskart-app && git pull origin main'\'' && cd /opt/tailskart-infra && APP_DIR=/opt/tailskart-app docker compose up -d --build && docker image prune -f\""
+              "flock -x /tmp/tailskart-deploy.lock -c \"su - ubuntu -c '\''cd /opt/tailskart-app && git pull origin main'\'' && cd /opt/tailskart-infra && APP_DIR=/opt/tailskart-app docker compose up -d --build && docker compose restart nginx && docker image prune -f\""
             ]' \
             --query "Command.CommandId" --output text)
           echo "SSM Command ID: $CMD_ID"
