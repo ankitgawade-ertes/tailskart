@@ -203,7 +203,7 @@ public class AdminOpsController {
         return Map.of("settings", settingsService.getStoreSettings());
     }
 
-    @PatchMapping("/settings")
+    @RequestMapping(value = "/settings", method = {RequestMethod.PATCH, RequestMethod.PUT})
     public Map<String, Object> updateSettings(@RequestBody Map<String, Object> body, HttpServletRequest req) {
         AdminUser admin = auth.requireAdmin(req, Enums.AdminRole.ADMIN);
         return Map.of("settings", settingsService.updateStoreSettings(body, admin.getId()));

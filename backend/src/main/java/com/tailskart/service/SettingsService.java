@@ -29,6 +29,7 @@ public class SettingsService {
         shipping.put("codMin", props.getCodMin());
         shipping.put("codMax", props.getCodMax());
         shipping.put("codEnabled", props.isCodEnabled());
+        shipping.put("serviceablePincodes", "");
 
         Map<String, Object> cod = new LinkedHashMap<>();
         cod.put("min", props.getCodMin());
@@ -64,6 +65,7 @@ public class SettingsService {
         defaults.put("codMin", props.getCodMin());
         defaults.put("codMax", props.getCodMax());
         defaults.put("codEnabled", props.isCodEnabled());
+        defaults.put("serviceablePincodes", "");
         defaults.put("loyaltyRedeemValue", 100);
 
         settingRepo.findById("store").ifPresent(s -> {
@@ -93,5 +95,22 @@ public class SettingsService {
         s.setUpdatedBy(adminId);
         settingRepo.save(s);
         return current;
+    }
+
+    public boolean isPincodeServiceable(String pincode) {
+        if (pincode == null || pincode.isBlank()) return true;
+        Map<String, Object> s = getStoreSettings();
+        String raw = null;
+        if (s.get("shipping") instanceof Map<?, ?> sh && sh.get("serviceablePincodes") != null) {
+            raw = String.valueOf(sh.get("serviceablePincodes"));
+        } else if (s.get("serviceablePincodes") != null) {
+            raw = String.valueOf(s.get("serviceablePincodes"));
+        }
+        if (raw == null || raw.isBlank()) return true;
+        String trimmed = pincode.trim();
+        for (String p : raw.split(",")) {
+            if (p.trim().equals(trimmed)) return true;
+        }
+        return false;
     }
 }

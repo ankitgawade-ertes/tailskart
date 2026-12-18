@@ -74,8 +74,9 @@ public class MiscController {
     @GetMapping("/pincode/{code}")
     public Map<String, Object> checkPincode(@PathVariable String code) {
         if (!code.matches("\\d{6}")) throw ApiException.badRequest("Invalid pincode");
-        boolean sameDay = props.getSameDayPrefixList().stream().anyMatch(code::startsWith);
-        return Map.of("deliverable", true, "serviceable", true, "sameDay", sameDay, "estimatedDays", sameDay ? 1 : 3);
+        boolean serviceable = settingsService.isPincodeServiceable(code);
+        boolean sameDay = serviceable && props.getSameDayPrefixList().stream().anyMatch(code::startsWith);
+        return Map.of("deliverable", serviceable, "serviceable", serviceable, "sameDay", sameDay, "estimatedDays", sameDay ? 1 : 3);
     }
 
     @GetMapping("/delivery/check")
