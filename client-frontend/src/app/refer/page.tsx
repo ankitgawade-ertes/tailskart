@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Copy, Check, MessageCircle, Share2 } from "lucide-react";
 import { Breadcrumbs, btn } from "@/components/ui";
 
 export default function ReferPage() {
   const [copied, setCopied] = useState(false);
-  const site = typeof window !== "undefined" ? window.location.origin : "";
+  const [site, setSite] = useState("");
+  useEffect(() => {
+    setSite(window.location.origin);
+  }, []);
   const msg = `I shop for my pet on Tailskart — fast delivery and genuine products. Take a look: ${site}`;
 
   const copy = async () => {
@@ -29,7 +32,7 @@ export default function ReferPage() {
         <span aria-hidden className="absolute -bottom-8 right-6 text-[150px] md:text-[220px]">🐾</span>
       </section>
 
-      <div className="mx-auto -mt-10 max-w-2xl rounded-[28px] bg-white p-6 shadow-lift md:p-8">
+      <div className="relative z-10 mx-auto -mt-10 max-w-2xl rounded-[28px] bg-white p-6 shadow-lift md:p-8">
         <p className="text-sm font-semibold text-muted">Share this link</p>
         <div className="mt-2 flex items-center gap-2 rounded-2xl border border-dashed border-brand/40 bg-brand-soft p-2 pl-4">
           <span className="flex-1 truncate text-sm font-bold text-brand">{site || "tailskart"}</span>

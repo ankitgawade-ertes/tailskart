@@ -90,6 +90,14 @@ function downloadCsv(filename, rows) {
 export default function App() {
   const [tab, setTab] = useState('dashboard');
   const [authed, setAuthed] = useState(() => localStorage.getItem('tk_admin_logged_in') === '1');
+  const [adminUser, setAdminUser] = useState(() => {
+    try {
+      const raw = localStorage.getItem('tk_admin_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
   const [toasts, setToasts] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -110,21 +118,42 @@ export default function App() {
   };
 
   if (!authed) {
-    return <AdminLogin onSuccess={() => { setAuthed(true); notify('Signed in to Admin Portal', 'info'); }} />;
+    return (
+      <AdminLogin
+        onSuccess={(admin) => {
+          if (admin) {
+            localStorage.setItem('tk_admin_user', JSON.stringify(admin));
+            setAdminUser(admin);
+            if (admin.role !== 'SUPER_ADMIN' && Array.isArray(admin.permissions) && admin.permissions.length > 0 && !admin.permissions.includes(tab)) {
+              setTab(admin.permissions[0]);
+            }
+          }
+          setAuthed(true);
+          notify('Signed in to Admin Portal', 'info');
+        }}
+      />
+    );
   }
 
   const logout = () => {
     api('/auth/logout', { method: 'POST' }).catch(() => {});
     localStorage.removeItem('tk_admin_logged_in');
+    localStorage.removeItem('tk_admin_user');
+    setAdminUser(null);
     setAuthed(false);
   };
+
+  const visibleNav =
+    adminUser && adminUser.role !== 'SUPER_ADMIN' && Array.isArray(adminUser.permissions)
+      ? NAV.filter((item) => adminUser.permissions.includes(item.id))
+      : NAV;
 
   return (
     <div style={{ display: 'flex', minHeight: '100vh' }}>
       <aside style={{ width: 240, background: '#172554', color: '#fff', padding: 20, display: 'flex', flexDirection: 'column', gap: 6, position: 'sticky', top: 0, height: '100vh', overflowY: 'auto', flexShrink: 0 }}>
         <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', marginBottom: 4 }}>tailskart</div>
-        <div style={{ fontSize: 12, color: '#93c5fd', marginBottom: 20 }}>Admin Portal · admin@gmail.com</div>
-        {NAV.map((item) => {
+        <div style={{ fontSize: 12, color: '#93c5fd', marginBottom: 20 }}>Admin Portal · {adminUser?.email || 'admin@gmail.com'}</div>
+        {visibleNav.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
           return (
@@ -267,7 +296,7 @@ export default function App() {
                         <div
                           key={n.id}
                           onClick={() => {
-                            if (n.tab) setTab(n.tab);
+                            if (n.tab && visibleNav.some((item) => item.id === n.tab)) setTab(n.tab);
                             setShowNotifs(false);
                           }}
                           style={{
@@ -478,9 +507,10 @@ function ProductsView({ notify }) {
   const load = async () => {
     const [p, c] = await Promise.all([api('/products'), api('/categories')]);
     setItems(p.items || p.products || []);
-    setCats(c.categories || []);
-    if (!form.categoryId && c.categories?.[0]?.id) {
-      setForm((f) => ({ ...f, categoryId: c.categories[0].id }));
+    const catList = c.items || c.categories || [];
+    setCats(catList);
+    if (!form.categoryId && catList[0]?.id) {
+      setForm((f) => ({ ...f, categoryId: catList[0].id }));
     }
   };
   useEffect(() => { load(); }, []);
@@ -589,12 +619,22 @@ function ProductsView({ notify }) {
               if (!file) return;
               const text = await file.text();
               const lines = text.split(/\r?\n/).filter(Boolean);
+              const header = lines[0]?.toLowerCase() || '';
+              const isExportFormat = header.includes('seq') && header.includes('variantlabel');
               let count = 0;
               for (let i = 1; i < lines.length; i++) {
                 const cols = lines[i].split(',').map((s) => s.replace(/^"|"$/g, '').trim());
                 if (!cols[0]) continue;
-                const variants = cols[7] ? [{ label: cols[7], sku: cols[8] || '', price: Number(cols[9] || 0), mrp: Number(cols[10] || cols[9] || 0), stock: Number(cols[11] || 0) }] : [];
-                await api('/products', { method: 'POST', body: { name: cols[0], slug: cols[1] || cols[0].toLowerCase().replace(/[^a-z0-9]+/g, '-'), brand: cols[2] || 'Tailskart', pet: cols[3] || 'DOG', categoryId: cols[4] || cats[0]?.id, badge: cols[5] || '', description: cols[6] || '', status: 'ACTIVE', variants } }).catch(() => {});
+                const name = isExportFormat ? cols[2] : cols[0];
+                if (!name) continue;
+                const slug = (isExportFormat ? cols[3] : cols[1]) || name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                const brand = (isExportFormat ? cols[4] : cols[2]) || 'Tailskart';
+                const pet = ((isExportFormat ? cols[5] : cols[3]) || 'dog').toLowerCase();
+                const categoryId = isExportFormat ? cats[0]?.id : (cols[4] || cats[0]?.id);
+                const badge = isExportFormat ? '' : (cols[5] || '');
+                const description = isExportFormat ? '' : (cols[6] || '');
+                const variants = cols[7] ? [{ label: cols[7], sku: cols[8] || `${slug.toUpperCase()}-1`, price: Number(cols[9] || 0), mrp: Number(cols[10] || cols[9] || 0), stock: Number(cols[11] || 0) }] : [];
+                await api('/products', { method: 'POST', body: { name, slug, brand, pet, categoryId, badge, description, status: 'ACTIVE', variants } }).catch(() => {});
                 count++;
               }
               notify(`Imported ${count} product(s)`);
@@ -768,7 +808,7 @@ function InventoryView({ notify }) {
   const [draftSkuCodes, setDraftSkuCodes] = useState({});
   const [err, setErr] = useState('');
 
-  const load = () => api('/products/inventory').then((r) => setProducts(r.items || []));
+  const load = () => api('/products?limit=100').then((r) => setProducts(r.items || []));
   useEffect(() => { load(); }, []);
 
   const openModal = (p) => {
@@ -970,7 +1010,7 @@ function CategoriesView({ notify }) {
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({ name: '', slug: '', pet: 'DOG', group: 'Food', blurb: '' });
-  const load = () => api('/categories').then((r) => setCats(r.categories || []));
+  const load = () => api('/categories').then((r) => setCats(r.items || r.categories || []));
   useEffect(() => { load(); }, []);
 
   const uploadImage = async (file, field) => {
@@ -1066,7 +1106,7 @@ function OrdersView({ notify }) {
   const [orders, setOrders] = useState([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const load = () => api('/orders').then((r) => setOrders(r.orders || []));
+  const load = () => api('/orders').then((r) => setOrders(r.items || r.orders || []));
   useEffect(() => { load(); }, []);
 
   const filtered = orders.filter((o) => {
@@ -1126,7 +1166,7 @@ function TrackOrderView({ notify }) {
   const [orders, setOrders] = useState([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const load = () => api('/orders').then((r) => setOrders(r.orders || []));
+  const load = () => api('/orders').then((r) => setOrders(r.items || r.orders || []));
   useEffect(() => { load(); }, []);
 
   const updateStatus = async (id, status) => {
@@ -1501,7 +1541,7 @@ function SettingsView({ notify }) {
 
   const save = async (e) => {
     e.preventDefault();
-    await api('/settings', { method: 'PATCH', body: settings });
+    await api('/settings', { method: 'PUT', body: settings });
     notify('Settings saved');
   };
 
@@ -1629,6 +1669,72 @@ function SettingsView({ notify }) {
             <div>
               <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Free Shipping Minimum</label>
               <input style={inputStyle} type="number" value={settings.freeShippingMin ?? 49900} onChange={(e) => setSettings({ ...settings, freeShippingMin: Number(e.target.value) })} />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Serviceable Pincodes (leave empty for all)</label>
+              <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+                <input
+                  id="new-pincode-input"
+                  style={inputStyle}
+                  placeholder="Add pincode (e.g. 560001)"
+                  maxLength={6}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const val = e.currentTarget.value.trim();
+                      if (!/^\d{6}$/.test(val)) return;
+                      const list = (settings.shipping?.serviceablePincodes ?? settings.serviceablePincodes ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+                      if (!list.includes(val)) {
+                        const next = [...list, val].join(', ');
+                        setSettings({ ...settings, serviceablePincodes: next, shipping: { ...(settings.shipping || {}), serviceablePincodes: next } });
+                      }
+                      e.currentTarget.value = '';
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid #cbd5e1', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                  onClick={() => {
+                    const el = document.getElementById('new-pincode-input');
+                    const val = el?.value?.trim() || '';
+                    if (!/^\d{6}$/.test(val)) return;
+                    const list = (settings.shipping?.serviceablePincodes ?? settings.serviceablePincodes ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+                    if (!list.includes(val)) {
+                      const next = [...list, val].join(', ');
+                      setSettings({ ...settings, serviceablePincodes: next, shipping: { ...(settings.shipping || {}), serviceablePincodes: next } });
+                    }
+                    if (el) el.value = '';
+                  }}
+                >
+                  Add
+                </button>
+              </div>
+              {(() => {
+                const list = (settings.shipping?.serviceablePincodes ?? settings.serviceablePincodes ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+                if (!list.length) return <div style={{ fontSize: 12, color: '#64748b' }}>All pincodes serviceable</div>;
+                return (
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <select id="remove-pincode-select" style={inputStyle} defaultValue={list[0]}>
+                      {list.map((pin) => (
+                        <option key={pin} value={pin}>{pin}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      style={{ padding: '8px 12px', borderRadius: 10, border: '1px solid #fecaca', background: '#fef2f2', color: '#dc2626', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+                      onClick={() => {
+                        const sel = document.getElementById('remove-pincode-select');
+                        const val = sel?.value;
+                        const next = list.filter((p) => p !== val).join(', ');
+                        setSettings({ ...settings, serviceablePincodes: next, shipping: { ...(settings.shipping || {}), serviceablePincodes: next } });
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
             <div>
               <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Standard Shipping Fee</label>

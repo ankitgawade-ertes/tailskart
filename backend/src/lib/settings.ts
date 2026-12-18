@@ -30,6 +30,7 @@ export const settingsSchema = z.object({
       freeShippingMin: money.default(env.FREE_SHIPPING_MIN),
       shippingFee: money.default(env.SHIPPING_FEE),
       expressFee: money.default(env.EXPRESS_FEE),
+      serviceablePincodes: z.string().trim().max(2000).default(""),
     })
     .default({}),
   cod: z

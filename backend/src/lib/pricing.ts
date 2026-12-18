@@ -185,6 +185,12 @@ export async function buildQuote(
   const pointsDiscount = pointsRedeemed * 100;
 
   const delivery = deliveryInfo(input.pincode);
+  if (input.pincode) {
+    const allowed = (shipping?.serviceablePincodes ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+    if (allowed.length > 0 && !allowed.includes(input.pincode)) {
+      delivery.serviceable = false;
+    }
+  }
   const shippingFee = subtotal === 0 || subtotal >= shipping.freeShippingMin ? 0 : shipping.shippingFee;
   const expressFee = input.speed === "EXPRESS" && delivery.sameDay ? shipping.expressFee : 0;
   const total = Math.max(0, subtotal - discount - pointsDiscount) + shippingFee + expressFee;

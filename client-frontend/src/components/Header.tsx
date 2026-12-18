@@ -59,7 +59,7 @@ export default function Header({ categories, breeds }: { categories: Category[];
 
       <header className="sticky top-0 z-40 shadow-[0_8px_30px_-12px_rgb(24_33_55/0.25)]">
         {/* Glass: translucent ultramarine + blur, so the page shows softly through as you scroll. */}
-        <div className="border-b border-white/15 bg-brand/75 backdrop-blur-xl backdrop-saturate-150">
+        <div className="relative z-30 border-b border-white/15 bg-brand/75 backdrop-blur-xl backdrop-saturate-150">
         <div className="w-full px-4 md:px-5 flex h-16 items-center gap-3 md:h-[72px] md:gap-6">
           <button onClick={() => setMenuOpen(true)} className="-ml-1 grid h-10 w-10 place-items-center rounded-full hover:bg-white/10 lg:hidden" aria-label="Open menu">
             <Menu className="h-6 w-6 text-white" />
@@ -108,7 +108,10 @@ export default function Header({ categories, breeds }: { categories: Category[];
         </div>
 
         <div className="hidden border-b border-white/60 bg-white/65 backdrop-blur-xl backdrop-saturate-150 lg:block">
-          <nav className="w-full px-4 md:px-5 relative flex h-12 items-center gap-1 text-sm font-semibold text-brand">
+          <nav
+            onMouseEnter={() => (document.getElementById("header-search") as HTMLInputElement | null)?.blur()}
+            className="w-full px-4 md:px-5 relative flex h-12 items-center gap-1 text-sm font-semibold text-brand"
+          >
             {MEGA.map((m) => {
               const pet = PETS.find((p) => p.id === m.pet)!;
               return (
@@ -254,7 +257,7 @@ function SearchBox() {
         </button>
       </form>
       {focus && (
-        <div className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-line bg-white shadow-lift">
+        <div className="absolute inset-x-0 top-full z-[60] mt-2 overflow-hidden rounded-2xl border border-line bg-white shadow-lift">
           {q.trim().length >= 2 && results.length > 0 ? (
             <ul>
               {results.map((p) => (

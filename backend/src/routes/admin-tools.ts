@@ -1,6 +1,7 @@
 // Admin tools: product import/export and bulk edits, inventory, store settings, reports,
 // global search, notifications, editable content pages and GST invoices.
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import type { OrderStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { PET_FROM_API, PET_TO_API, badRequest, notFound, orderNumber, parseOrderNumber, prisma, slugify } from "../lib/core.js";
@@ -820,4 +821,42 @@ adminTools.get("/orders/:id/invoice", async (req, res) => {
     totals: { taxable: sum("taxable"), cgst: sum("cgst"), sgst: sum("sgst"), igst: sum("igst"), total: sum("total") },
     orderTotal: o.total,
   });
+});
+
+// ---------- Staff Management ----------
+
+adminTools.get("/staff", requireAdmin("STAFF"), async (_req, res) => {
+  const staff = await prisma.adminUser.findMany({
+    orderBy: { createdAt: "asc" },
+    select: { id: true, email: true, name: true, role: true, permissions: true, isActive: true, lastLoginAt: true, createdAt: true },
+  });
+  res.json({ staff });
+});
+
+adminTools.post("/staff", requireAdmin("ADMIN"), async (req, res) => {
+  const d = parse(
+    z.object({
+      email: z.string().trim().email().toLowerCase(),
+      name: z.string().trim().min(1).max(120),
+      password: z.string().min(6).max(100),
+      role: z.enum(["SUPER_ADMIN", "STAFF", "VIEWER"]).default("STAFF"),
+      permissions: z.array(z.string()).default([]),
+    }),
+    req.body,
+  );
+  const exists = await prisma.adminUser.findUnique({ where: { email: d.email } });
+  if (exists) throw badRequest("A staff member with this email already exists");
+  const created = await prisma.adminUser.create({
+    data: { email: d.email, name: d.name, role: d.role, permissions: d.permissions, passwordHash: await bcrypt.hash(d.password, 12) },
+    select: { id: true, email: true, name: true, role: true, permissions: true, isActive: true, createdAt: true },
+  });
+  res.status(201).json({ staff: created });
+});
+
+adminTools.delete("/staff/:id", requireAdmin("ADMIN"), async (req, res) => {
+  const id = String(req.params.id);
+  const exists = await prisma.adminUser.findUnique({ where: { id } });
+  if (!exists) throw notFound("Staff member not found");
+  await prisma.adminUser.delete({ where: { id } });
+  res.json({ ok: true });
 });

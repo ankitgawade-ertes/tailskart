@@ -423,6 +423,7 @@ model AdminUser {
   name         String
   passwordHash String
   role         AdminRole @default(STAFF)
+  permissions  String[]  @default([])
   notificationsSeenAt DateTime?
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?

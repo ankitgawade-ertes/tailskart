@@ -205,9 +205,15 @@ catalog.get("/coupons", async (_req, res) => {
   });
 });
 
-catalog.get("/delivery/check", (req, res) => {
+catalog.get("/delivery/check", async (req, res) => {
   const { pincode } = parse(z.object({ pincode: z.string().regex(/^[1-9]\d{5}$/, "Enter a valid 6-digit pincode") }), req.query);
-  res.json(deliveryInfo(pincode));
+  const info = deliveryInfo(pincode);
+  const s = await getSettings();
+  const allowed = (s.shipping?.serviceablePincodes ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+  if (allowed.length > 0 && !allowed.includes(pincode)) {
+    info.serviceable = false;
+  }
+  res.json(info);
 });
 
 catalog.get("/settings", async (_req, res) => {

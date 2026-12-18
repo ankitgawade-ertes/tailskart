@@ -16,11 +16,12 @@ export const adminOps = Router();
 /** Login/logout/me — mounted without the admin guard. */
 export const adminAuth = Router();
 
-const adminOut = (a: { id: string; email: string; name: string; role: string; isActive: boolean; lastLoginAt: Date | null; createdAt: Date }) => ({
+const adminOut = (a: { id: string; email: string; name: string; role: string; permissions?: string[]; isActive: boolean; lastLoginAt: Date | null; createdAt: Date }) => ({
   id: a.id,
   email: a.email,
   name: a.name,
   role: a.role,
+  permissions: a.permissions ?? [],
   isActive: a.isActive,
   lastLoginAt: a.lastLoginAt,
   createdAt: a.createdAt,
