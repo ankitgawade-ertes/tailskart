@@ -1,0 +1,24 @@
+name: Deploy Tailskart App to EC2
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH to EC2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -e
+            cd /opt/tailskart-app
+            git pull origin main
+            cd /opt/tailskart-infra
+            APP_DIR=/opt/tailskart-app sudo -E docker compose up -d --build
+            sudo docker image prune -f
