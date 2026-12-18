@@ -122,7 +122,7 @@ public class AccountController {
 
     @PostMapping("/me/addresses")
     @Transactional
-    public Map<String, Object> createAddress(@RequestBody Address body, HttpServletRequest req) {
+    public Address createAddress(@RequestBody Address body, HttpServletRequest req) {
         Customer c = auth.requireCustomer(req);
         body.setId(null);
         body.setCustomerId(c.getId());
@@ -130,7 +130,7 @@ public class AccountController {
             addressRepo.findByCustomerIdOrderByIsDefaultDescCreatedAtDesc(c.getId())
                     .forEach(a -> { a.setIsDefault(false); addressRepo.save(a); });
         }
-        return Map.of("address", addressRepo.save(body));
+        return addressRepo.save(body);
     }
 
     @DeleteMapping("/me/addresses/{id}")
