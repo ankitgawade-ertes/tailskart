@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   LayoutDashboard, Package, Box, FolderTree, ShoppingBag,
   Users, Ticket, Star, Settings as SettingsIcon, Plus, Trash2, RefreshCw, LogOut,
-  Bell, CheckCircle2, AlertCircle, Info, X
+  Bell, CheckCircle2, AlertCircle, Info, X, TrendingUp, CreditCard, Calendar, ArrowUpRight
 } from 'lucide-react';
 import { api, formatINR } from './api';
 import AdminLogin from './AdminLogin';
@@ -136,7 +136,7 @@ export default function App() {
   }
 
   const logout = () => {
-    api('/auth/logout', { method: 'POST' }).catch(() => {});
+    api('/auth/logout', { method: 'POST' }).catch(() => { });
     localStorage.removeItem('tk_admin_logged_in');
     localStorage.removeItem('tk_admin_user');
     setAdminUser(null);
@@ -312,8 +312,8 @@ export default function App() {
                           }}
                         >
                           {n.type === 'error' ? <AlertCircle size={15} color="#dc2626" style={{ flexShrink: 0, marginTop: 1 }} /> :
-                           n.type === 'info' ? <Info size={15} color="#2563eb" style={{ flexShrink: 0, marginTop: 1 }} /> :
-                           <CheckCircle2 size={15} color="#16a34a" style={{ flexShrink: 0, marginTop: 1 }} />}
+                            n.type === 'info' ? <Info size={15} color="#2563eb" style={{ flexShrink: 0, marginTop: 1 }} /> :
+                              <CheckCircle2 size={15} color="#16a34a" style={{ flexShrink: 0, marginTop: 1 }} />}
                           <div style={{ flex: 1 }}>
                             <div style={{ color: '#0f172a', fontWeight: 500 }}>{n.msg}</div>
                             <div style={{ color: '#64748b', fontSize: 11, marginTop: 2 }}>
@@ -349,8 +349,8 @@ export default function App() {
                 maxWidth: 380,
               }}>
                 {t.type === 'error' ? <AlertCircle size={16} color="#fca5a5" /> :
-                 t.type === 'info' ? <Info size={16} color="#93c5fd" /> :
-                 <CheckCircle2 size={16} color="#4ade80" />}
+                  t.type === 'info' ? <Info size={16} color="#93c5fd" /> :
+                    <CheckCircle2 size={16} color="#4ade80" />}
                 <span style={{ flex: 1 }}>{t.msg}</span>
                 <button
                   type="button"
@@ -379,8 +379,126 @@ export default function App() {
   );
 }
 
+const STATUS_COLORS = {
+  PLACED: '#3b82f6',
+  PACKED: '#f59e0b',
+  SHIPPED: '#8b5cf6',
+  OUT_FOR_DELIVERY: '#06b6d4',
+  DELIVERED: '#10b981',
+  CANCELLED: '#f43f5e',
+};
+
+const PALETTE = ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#f97316', '#14b8a6'];
+
+function buildTimeSeries(orders, mode, customStart, customEnd) {
+  if (mode === 'daily') {
+    const start = new Date();
+    start.setDate(start.getDate() - 13);
+    return Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      const matched = orders.filter((o) => (o.createdAt || '').slice(0, 10) === key);
+      return {
+        label: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+        rev: matched.reduce((s, o) => s + (o.total || 0), 0),
+        count: matched.length,
+      };
+    });
+  }
+  if (mode === 'monthly') {
+    const now = new Date();
+    return Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - (11 - i), 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const matched = orders.filter((o) => (o.createdAt || '').startsWith(key));
+      return {
+        label: d.toLocaleDateString('en-IN', { month: 'short' }),
+        rev: matched.reduce((s, o) => s + (o.total || 0), 0),
+        count: matched.length,
+      };
+    });
+  }
+  if (mode === 'quarterly') {
+    const year = new Date().getFullYear();
+    return [1, 2, 3, 4].map((q) => {
+      const matched = orders.filter((o) => {
+        if (!o.createdAt) return false;
+        const d = new Date(o.createdAt);
+        return d.getFullYear() === year && Math.floor(d.getMonth() / 3) + 1 === q;
+      });
+      return {
+        label: `Q${q} ${year}`,
+        rev: matched.reduce((s, o) => s + (o.total || 0), 0),
+        count: matched.length,
+      };
+    });
+  }
+  // custom range
+  const sDate = customStart ? new Date(customStart) : new Date(Date.now() - 29 * 86400000);
+  const eDate = customEnd ? new Date(customEnd) : new Date();
+  const days = Math.max(1, Math.min(31, Math.round((eDate - sDate) / 86400000) + 1));
+  return Array.from({ length: days }, (_, i) => {
+    const d = new Date(sDate);
+    d.setDate(sDate.getDate() + i);
+    const key = d.toISOString().slice(0, 10);
+    const matched = orders.filter((o) => (o.createdAt || '').slice(0, 10) === key);
+    return {
+      label: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+      rev: matched.reduce((s, o) => s + (o.total || 0), 0),
+      count: matched.length,
+    };
+  });
+}
+
+function AnimatedNumber({ value, format = (n) => Math.round(n).toLocaleString('en-IN'), duration = 550 }) {
+  const [display, setDisplay] = useState(value);
+  const prevRef = React.useRef(value);
+
+  useEffect(() => {
+    const start = prevRef.current;
+    const end = Number(value) || 0;
+    if (start === end) return;
+    let rafId = 0;
+    const startTime = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(start + (end - start) * eased);
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        prevRef.current = end;
+        setDisplay(end);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [value, duration]);
+
+  return <>{format(display)}</>;
+}
+
 function DashboardView({ onNav }) {
   const [data, setData] = useState({ products: [], orders: [], customers: 0, reviews: 0 });
+  const [filterMode, setFilterMode] = useState('monthly');
+  const [isFiltering, setIsFiltering] = useState(false);
+  const [customStart, setCustomStart] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 14);
+    return d.toISOString().slice(0, 10);
+  });
+  const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const handleFilterChange = (nextMode) => {
+    if (nextMode === filterMode) return;
+    setIsFiltering(true);
+    setTimeout(() => {
+      setFilterMode(nextMode);
+      setTimeout(() => setIsFiltering(false), 60);
+    }, 260);
+  };
+
   useEffect(() => {
     Promise.all([
       api('/products').catch(() => ({ items: [] })),
@@ -397,94 +515,386 @@ function DashboardView({ onNav }) {
     });
   }, []);
 
-  const totalRevenue = data.orders.reduce((s, o) => s + (o.total || 0), 0);
-  const statusCounts = ['PLACED', 'PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'].map((st) => ({
-    status: st,
-    count: data.orders.filter((o) => o.status === st).length,
-  }));
-  const maxStatus = Math.max(1, ...statusCounts.map((s) => s.count));
-
-  const last7 = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    const key = d.toISOString().slice(0, 10);
-    const dayOrders = data.orders.filter((o) => (o.createdAt || '').startsWith(key));
-    return {
-      label: d.toLocaleDateString('en-IN', { weekday: 'short' }),
-      rev: dayOrders.reduce((s, o) => s + (o.total || 0), 0),
-      count: dayOrders.length,
-    };
+  const filteredOrders = data.orders.filter((o) => {
+    if (!o.createdAt) return true;
+    const t = new Date(o.createdAt).getTime();
+    const now = Date.now();
+    if (filterMode === 'daily') return t >= now - 14 * 86400000;
+    if (filterMode === 'monthly') return t >= now - 365 * 86400000;
+    if (filterMode === 'quarterly') return new Date(o.createdAt).getFullYear() === new Date().getFullYear();
+    const s = customStart ? new Date(`${customStart}T00:00:00`).getTime() : 0;
+    const e = customEnd ? new Date(`${customEnd}T23:59:59`).getTime() : Infinity;
+    return t >= s && t <= e;
   });
-  const maxRev = Math.max(1, ...last7.map((d) => d.rev));
+
+  const totalRevenue = filteredOrders.reduce((s, o) => s + (o.total || 0), 0);
+  const avgOrderValue = filteredOrders.length ? Math.round(totalRevenue / filteredOrders.length) : 0;
+  const series = buildTimeSeries(filteredOrders, filterMode, customStart, customEnd);
+  const maxRev = Math.max(1, ...series.map((d) => d.rev));
+  const maxCount = Math.max(1, ...series.map((d) => d.count));
+
+  const statusCounts = Object.keys(STATUS_COLORS).map((st) => ({
+    status: st,
+    count: filteredOrders.filter((o) => o.status === st).length,
+    color: STATUS_COLORS[st],
+  }));
+  const totalStatusCount = Math.max(1, statusCounts.reduce((s, x) => s + x.count, 0));
+
+  // Donut chart segments
+  let cumulative = 0;
+  const donutSegments = statusCounts.map((s) => {
+    const pct = (s.count / totalStatusCount) * 100;
+    const seg = { ...s, pct, offset: cumulative };
+    cumulative += pct;
+    return seg;
+  });
+
+  // Payment method / breakdown bar chart
+  const paymentMap = {};
+  for (const o of filteredOrders) {
+    const key = o.paymentMethod || o.paymentStatus || 'ONLINE';
+    paymentMap[key] = (paymentMap[key] || 0) + (o.total || 0);
+  }
+  const paymentRows = Object.entries(paymentMap).map(([label, amount], idx) => ({
+    label,
+    amount,
+    color: PALETTE[idx % PALETTE.length],
+  }));
+  const maxPayment = Math.max(1, ...paymentRows.map((r) => r.amount));
+
+  // SVG line/area chart points for order volume
+  const svgW = 520;
+  const svgH = 140;
+  const padX = 24;
+  const padY = 16;
+  const points = series.map((d, i) => {
+    const x = series.length === 1 ? svgW / 2 : padX + (i / (series.length - 1)) * (svgW - padX * 2);
+    const y = svgH - padY - (d.count / maxCount) * (svgH - padY * 2);
+    return { x, y, ...d };
+  });
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+  const areaPath = points.length
+    ? `${linePath} L ${points[points.length - 1].x} ${svgH - padY} L ${points[0].x} ${svgH - padY} Z`
+    : '';
 
   const lowStock = data.products.flatMap((p) =>
     (p.variants || []).filter((v) => (v.stock ?? 0) <= 5).map((v) => ({ name: p.name, label: v.label, stock: v.stock ?? 0 }))
-  ).slice(0, 5);
+  ).slice(0, 6);
+
+  const kpis = [
+    { label: 'Total Revenue', val: totalRevenue, isCurrency: true, target: 'orders', icon: TrendingUp },
+    { label: 'Orders', val: filteredOrders.length, target: 'orders', icon: ShoppingBag },
+    { label: 'Avg Order Value', val: avgOrderValue, isCurrency: true, target: 'orders', icon: CreditCard },
+    { label: 'Products', val: data.products.length, target: 'products', icon: Package },
+    { label: 'Customers', val: data.customers, target: 'customers', icon: Users },
+    { label: 'Reviews', val: data.reviews, target: 'reviews', icon: Star },
+  ];
+
+  const filterModes = [
+    { id: 'daily', label: 'Daily' },
+    { id: 'monthly', label: 'Monthly' },
+    { id: 'quarterly', label: 'Quarterly' },
+    { id: 'custom', label: 'Custom' },
+  ];
+
+  const proCard = {
+    background: '#fff',
+    borderRadius: 18,
+    padding: 22,
+    border: '1px solid #e2e8f0',
+    boxShadow: '0 4px 20px rgba(15, 23, 42, 0.05)',
+  };
+
+  const activeLabel = filterModes.find((m) => m.id === filterMode)?.label || 'Monthly';
+  const deliveredCount = filteredOrders.filter((o) => o.status === 'DELIVERED').length;
+  const fulfillmentRate = filteredOrders.length ? Math.round((deliveredCount / filteredOrders.length) * 100) : 0;
 
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <h1 style={{ margin: 0 }}>Dashboard</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16 }}>
-        {[
-          ['Total Revenue', formatINR(totalRevenue), 'orders'],
-          ['Orders', data.orders.length, 'orders'],
-          ['Products', data.products.length, 'products'],
-          ['Customers', data.customers, 'customers'],
-          ['Reviews', data.reviews, 'reviews'],
-        ].map(([label, val, target]) => (
-          <div key={label} onClick={() => onNav(target)} style={{ ...cardStyle, cursor: 'pointer' }}>
-            <div style={{ fontSize: 13, color: '#64748b' }}>{label}</div>
-            <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6, color: '#2438C8' }}>{val}</div>
-          </div>
-        ))}
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 16 }}>
-        <div style={cardStyle}>
-          <h2 style={{ marginTop: 0, fontSize: 15 }}>7-Day Revenue</h2>
-          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, height: 160, paddingTop: 12 }}>
-            {last7.map((d, i) => (
-              <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
-                <div style={{ fontSize: 11, color: '#64748b' }}>{d.count}</div>
-                <div style={{ width: '100%', maxWidth: 36, height: `${Math.max(8, Math.round((d.rev / maxRev) * 110))}px`, background: '#2438C8', borderRadius: '6px 6px 0 0' }} title={formatINR(d.rev)} />
-                <div style={{ fontSize: 11, color: '#64748b' }}>{d.label}</div>
-              </div>
-            ))}
+    <div style={{ display: 'grid', gap: 22 }}>
+      {/* Minimal Header */}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          gap: 16,
+          paddingBottom: 16,
+          borderBottom: '1px solid #e2e8f0',
+        }}
+      >
+        <div>
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0f172a', letterSpacing: '-0.025em' }}>
+            Dashboard
+          </h1>
+          <div style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
+            {activeLabel} overview · {filteredOrders.length} order{filteredOrders.length === 1 ? '' : 's'} · {fulfillmentRate}% fulfilled
           </div>
         </div>
 
-        <div style={cardStyle}>
-          <h2 style={{ marginTop: 0, fontSize: 15 }}>Order Status Breakdown</h2>
-          <div style={{ display: 'grid', gap: 10 }}>
-            {statusCounts.map((s) => (
-              <div key={s.status}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
-                  <span>{s.status}</span>
-                  <strong>{s.count}</strong>
-                </div>
-                <div style={{ height: 6, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.round((s.count / maxStatus) * 100)}%`, height: '100%', background: '#2438C8' }} />
-                </div>
-              </div>
-            ))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          {filterMode === 'custom' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', padding: '7px 12px', borderRadius: 10, border: '1px solid #e2e8f0' }}>
+              <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} style={{ border: 'none', fontSize: 13, color: '#0f172a', outline: 'none', background: 'transparent' }} />
+              <span style={{ color: '#94a3b8', fontSize: 12 }}>to</span>
+              <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} style={{ border: 'none', fontSize: 13, color: '#0f172a', outline: 'none', background: 'transparent' }} />
+            </div>
+          )}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: '6px 12px', boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)' }}>
+            <Calendar size={14} color="#64748b" />
+            <select
+              value={filterMode}
+              onChange={(e) => handleFilterChange(e.target.value)}
+              aria-label="Filter sales period"
+              style={{
+                background: 'transparent',
+                color: '#0f172a',
+                border: 'none',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer',
+                outline: 'none',
+                minWidth: 130,
+              }}
+            >
+              {filterModes.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label} Sales
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
 
-      <div style={cardStyle}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <h2 style={{ margin: 0, fontSize: 15 }}>Low Stock Alerts</h2>
-          <button type="button" onClick={() => onNav('inventory')} style={{ background: 'none', border: 'none', color: '#2438C8', fontWeight: 600, cursor: 'pointer', fontSize: 13 }}>View Inventory →</button>
+      {/* Minimal KPI Cards */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+          gap: 14,
+          opacity: isFiltering ? 0.35 : 1,
+          transform: isFiltering ? 'translateY(8px) scale(0.99)' : 'translateY(0) scale(1)',
+          transition: 'opacity 0.28s ease, transform 0.28s ease',
+        }}
+      >
+        {kpis.map((k) => {
+          const Icon = k.icon;
+          return (
+            <div
+              key={k.label}
+              onClick={() => onNav(k.target)}
+              style={{
+                ...proCard,
+                padding: 18,
+                cursor: 'pointer',
+                transition: 'border-color 0.15s ease',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 12, fontWeight: 500, color: '#64748b' }}>{k.label}</span>
+                <Icon size={16} color="#94a3b8" />
+              </div>
+              <div style={{ fontSize: 24, fontWeight: 700, marginTop: 10, color: '#0f172a', letterSpacing: '-0.025em', fontVariantNumeric: 'tabular-nums' }}>
+                <AnimatedNumber value={k.val} format={k.isCurrency ? (n) => formatINR(Math.round(n)) : (n) => Math.round(n).toLocaleString('en-IN')} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Row 1: Revenue Bar Chart + Order Status Donut Chart */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 18 }}>
+        <div style={proCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Revenue Trend</h2>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{activeLabel} sales breakdown</div>
+            </div>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#4f46e5', background: '#eef2ff', padding: '5px 10px', borderRadius: 999 }}>
+              {formatINR(totalRevenue)}
+            </span>
+          </div>
+          <div style={{ position: 'relative', height: 210, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
+            {/* Subtle horizontal gridlines */}
+            {[0, 1, 2, 3].map((g) => (
+              <div key={g} style={{ position: 'absolute', left: 0, right: 0, bottom: 26 + g * 45, borderTop: '1px dashed #e2e8f0', pointerEvents: 'none' }} />
+            ))}
+            <div style={{ position: 'relative', zIndex: 1, display: 'flex', alignItems: 'flex-end', gap: 10, height: '100%', overflowX: 'auto', paddingTop: 16 }}>
+              {series.map((d, i) => {
+                const c = PALETTE[i % PALETTE.length];
+                const barH = Math.max(8, Math.round((d.rev / maxRev) * 145));
+                return (
+                  <div key={i} style={{ flex: 1, minWidth: 28, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
+                    <div style={{ fontSize: 10, color: '#475569', fontWeight: 700 }}>{d.count > 0 ? d.count : ''}</div>
+                    <div
+                      style={{
+                        width: '100%',
+                        maxWidth: 36,
+                        height: `${barH}px`,
+                        background: `linear-gradient(180deg, ${c} 0%, ${c}aa 100%)`,
+                        borderRadius: '8px 8px 3px 3px',
+                        boxShadow: `0 4px 12px ${c}33`,
+                        transition: 'height 0.3s ease',
+                      }}
+                      title={`${d.label}: ${formatINR(d.rev)} (${d.count} orders)`}
+                    />
+                    <div style={{ fontSize: 10, color: '#64748b', fontWeight: 500, whiteSpace: 'nowrap' }}>{d.label}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div style={proCard}>
+          <div style={{ marginBottom: 16 }}>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Order Status Breakdown</h2>
+            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Distribution across fulfillment stages</div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 24, flexWrap: 'wrap' }}>
+            <svg viewBox="0 0 42 42" width="170" height="170" style={{ flexShrink: 0, filter: 'drop-shadow(0 4px 10px rgba(15,23,42,0.08))' }}>
+              <circle cx="21" cy="21" r="15.915" fill="transparent" stroke="#f1f5f9" strokeWidth="5.5" />
+              {donutSegments.filter((s) => s.pct > 0).map((s) => (
+                <circle
+                  key={s.status}
+                  cx="21"
+                  cy="21"
+                  r="15.915"
+                  fill="transparent"
+                  stroke={s.color}
+                  strokeWidth="5.5"
+                  strokeDasharray={`${s.pct} ${100 - s.pct}`}
+                  strokeDashoffset={25 - s.offset}
+                />
+              ))}
+              <text x="21" y="20" textAnchor="middle" dominantBaseline="central" fontSize="6.5" fontWeight="800" fill="#0f172a">
+                {filteredOrders.length}
+              </text>
+              <text x="21" y="26.2" textAnchor="middle" dominantBaseline="central" fontSize="2.5" fontWeight="700" fill="#64748b">
+                ORDERS
+              </text>
+            </svg>
+            <div style={{ flex: 1, display: 'grid', gap: 10, minWidth: 160 }}>
+              {statusCounts.map((s) => {
+                const pct = filteredOrders.length ? Math.round((s.count / filteredOrders.length) * 100) : 0;
+                return (
+                  <div key={s.status} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, padding: '6px 10px', borderRadius: 10, background: '#f8fafc' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600, color: '#334155' }}>
+                      <span style={{ width: 10, height: 10, borderRadius: 999, background: s.color, display: 'inline-block' }} />
+                      {s.status.replace(/_/g, ' ')}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ color: '#94a3b8', fontSize: 11 }}>{pct}%</span>
+                      <strong style={{ color: s.color, minWidth: 18, textAlign: 'right' }}>{s.count}</strong>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: Orders Volume Area Chart + Revenue by Payment Method */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 18 }}>
+        <div style={proCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Order Volume Trend</h2>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Orders placed per period</div>
+            </div>
+            <span style={{ fontSize: 12, fontWeight: 700, color: '#0d9488', background: '#f0fdfa', padding: '5px 10px', borderRadius: 999 }}>
+              {filteredOrders.length} total
+            </span>
+          </div>
+          <svg viewBox={`0 0 ${svgW} ${svgH}`} style={{ width: '100%', height: 175, overflow: 'visible' }}>
+            <defs>
+              <linearGradient id="tkAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#10b981" stopOpacity="0.38" />
+                <stop offset="100%" stopColor="#06b6d4" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+            {[0, 1, 2, 3].map((g) => (
+              <line key={g} x1={padX} y1={padY + g * ((svgH - padY * 2) / 3)} x2={svgW - padX} y2={padY + g * ((svgH - padY * 2) / 3)} stroke="#e2e8f0" strokeDasharray="4 4" strokeWidth="1" />
+            ))}
+            {areaPath && <path d={areaPath} fill="url(#tkAreaGrad)" />}
+            {linePath && <path d={linePath} fill="none" stroke="#0d9488" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+            {points.map((p, i) => (
+              <circle key={i} cx={p.x} cy={p.y} r="4.5" fill={PALETTE[i % PALETTE.length]} stroke="#fff" strokeWidth="2">
+                <title>{`${p.label}: ${p.count} orders (${formatINR(p.rev)})`}</title>
+              </circle>
+            ))}
+          </svg>
+        </div>
+
+        <div style={proCard}>
+          <div style={{ marginBottom: 16 }}>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Revenue by Payment Method</h2>
+            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Share of total sales volume</div>
+          </div>
+          {paymentRows.length === 0 ? (
+            <div style={{ fontSize: 13, color: '#64748b', background: '#f8fafc', padding: 20, borderRadius: 12, textAlign: 'center' }}>
+              No orders in the selected period.
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gap: 14 }}>
+              {paymentRows.map((r) => {
+                const share = totalRevenue ? Math.round((r.amount / totalRevenue) * 100) : 0;
+                return (
+                  <div key={r.label}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                      <span style={{ fontWeight: 700, color: '#1e293b' }}>{r.label} <span style={{ color: '#94a3b8', fontWeight: 500 }}>({share}%)</span></span>
+                      <strong style={{ color: r.color }}>{formatINR(r.amount)}</strong>
+                    </div>
+                    <div style={{ height: 12, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+                      <div style={{ width: `${Math.max(4, Math.round((r.amount / maxPayment) * 100))}%`, height: '100%', background: `linear-gradient(90deg, ${r.color}, ${r.color}bb)`, borderRadius: 999, transition: 'width 0.3s ease' }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Low Stock Alerts */}
+      <div style={proCard}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Low Stock Alerts</h2>
+            <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>Variants with 5 or fewer units remaining</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNav('inventory')}
+            style={{ background: '#eef2ff', border: 'none', color: '#4f46e5', fontWeight: 700, cursor: 'pointer', fontSize: 13, padding: '8px 14px', borderRadius: 10 }}
+          >
+            Manage Inventory →
+          </button>
         </div>
         {lowStock.length === 0 ? (
-          <div style={{ fontSize: 13, color: '#64748b' }}>All variants are well-stocked.</div>
+          <div style={{ fontSize: 13, color: '#059669', background: '#ecfdf5', padding: '12px 16px', borderRadius: 12, fontWeight: 600 }}>
+            All product variants are well-stocked.
+          </div>
         ) : (
-          lowStock.map((it, idx) => (
-            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid #f1f5f9', fontSize: 13 }}>
-              <span>{it.name} ({it.label})</span>
-              <span style={{ color: '#dc2626', fontWeight: 700 }}>{it.stock} left</span>
-            </div>
-          ))
+          <div style={{ display: 'grid', gap: 8 }}>
+            {lowStock.map((it, idx) => {
+              const critical = it.stock <= 2;
+              return (
+                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderRadius: 12, background: '#f8fafc', fontSize: 13 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ width: 8, height: 8, borderRadius: 999, background: critical ? '#e11d48' : '#f59e0b' }} />
+                    <span style={{ fontWeight: 600, color: '#0f172a' }}>{it.name}</span>
+                    <span style={{ color: '#64748b' }}>({it.label})</span>
+                  </div>
+                  <span style={{ background: critical ? '#fff1f2' : '#fffbeb', color: critical ? '#e11d48' : '#d97706', padding: '3px 10px', borderRadius: 999, fontWeight: 700, fontSize: 12 }}>
+                    {critical ? 'CRITICAL · ' : 'LOW · '}{it.stock} left
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
     </div>
@@ -576,7 +986,7 @@ function ProductsView({ notify }) {
     e.preventDefault();
     try {
       if (editingId) {
-        await api(`/products/${editingId}`, { method: 'PATCH', body: { ...form } });
+        await api(`/products/${editingId}`, { method: 'PUT', body: { ...form } });
         notify('Product updated');
       } else {
         await api('/products', { method: 'POST', body: { ...form, status: 'ACTIVE' } });
@@ -634,7 +1044,7 @@ function ProductsView({ notify }) {
                 const badge = isExportFormat ? '' : (cols[5] || '');
                 const description = isExportFormat ? '' : (cols[6] || '');
                 const variants = cols[7] ? [{ label: cols[7], sku: cols[8] || `${slug.toUpperCase()}-1`, price: Number(cols[9] || 0), mrp: Number(cols[10] || cols[9] || 0), stock: Number(cols[11] || 0) }] : [];
-                await api('/products', { method: 'POST', body: { name, slug, brand, pet, categoryId, badge, description, status: 'ACTIVE', variants } }).catch(() => {});
+                await api('/products', { method: 'POST', body: { name, slug, brand, pet, categoryId, badge, description, status: 'ACTIVE', variants } }).catch(() => { });
                 count++;
               }
               notify(`Imported ${count} product(s)`);
@@ -694,6 +1104,14 @@ function ProductsView({ notify }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <label style={{ fontSize: 13, fontWeight: 700 }}>Variants ({form.variants.length})</label>
                 <button type="button" onClick={() => setForm((f) => ({ ...f, variants: [...f.variants, { label: '', sku: '', price: 0, mrp: 0, stock: 0, imageUrl: '' }] }))} style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid #2438C8', color: '#2438C8', background: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>+ Add Variant</button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 1fr 0.8fr 24px', gap: 6, padding: '0 8px 4px 8px', fontSize: 11, fontWeight: 600, color: '#64748b' }}>
+                <span>Label</span>
+                <span>SKU</span>
+                <span>Price</span>
+                <span>MRP</span>
+                <span>Stock</span>
+                <span />
               </div>
               <div style={{ display: 'grid', gap: 8, maxHeight: 200, overflowY: 'auto' }}>
                 {form.variants.map((v, i) => (
@@ -780,7 +1198,7 @@ function ProductsView({ notify }) {
                 <td>{p.brand}</td>
                 <td>{p.pet}</td>
                 <td>{(p.variants?.length || 0)} variants</td>
-                <td>{formatINR(p.minPrice)}</td>
+                <td>{formatINR(p.minPrice > 0 ? p.minPrice : Math.min(...((p.variants || []).map((v) => Number(v.price) || 0).filter((n) => n > 0).concat([0]).slice(0, -1).length ? (p.variants || []).map((v) => Number(v.price) || 0).filter((n) => n > 0) : [0])))}</td>
                 <td>{p.status}</td>
                 <td style={{ display: 'flex', gap: 10, padding: 10 }}>
                   <button onClick={() => openEdit(p)} style={{ background: 'none', border: '1px solid #cbd5e1', borderRadius: 6, padding: '2px 8px', cursor: 'pointer', fontSize: 12 }}>Edit</button>
@@ -806,6 +1224,7 @@ function InventoryView({ notify }) {
   const [draftStocks, setDraftStocks] = useState({});
   const [draftSkus, setDraftSkus] = useState({});
   const [draftSkuCodes, setDraftSkuCodes] = useState({});
+  const [totalAllowed, setTotalAllowed] = useState(0);
   const [err, setErr] = useState('');
 
   const load = () => api('/products?limit=100').then((r) => setProducts(r.items || []));
@@ -815,48 +1234,63 @@ function InventoryView({ notify }) {
     const map = {};
     const skuMap = {};
     const codeMap = {};
+    let sum = 0;
     (p.variants || []).forEach((v) => {
       map[v.id] = v.stock ?? 0;
       skuMap[v.id] = v.sku ?? '';
       codeMap[v.id] = v.barcode ?? '';
+      sum += v.stock ?? 0;
     });
     setMotherSku(p.slug || '');
     setMotherSkuCode(p.hsn || p.id || '');
     setDraftStocks(map);
     setDraftSkus(skuMap);
     setDraftSkuCodes(codeMap);
+    setTotalAllowed(sum);
     setErr('');
     setSelected(p);
   };
 
-  const totalAllowed = selected ? (selected.variants || []).reduce((s, v) => s + (v.stock || 0), 0) : 0;
   const draftSum = selected ? (selected.variants || []).reduce((s, v) => s + Number(draftStocks[v.id] || 0), 0) : 0;
 
   const saveStocks = async (e) => {
     e.preventDefault();
     setErr('');
     if (draftSum > totalAllowed) {
-      setErr('Limit reached');
+      setErr(`Limit reached: Allocation (${draftSum}) exceeds Total Stock Limit (${totalAllowed}).`);
       return;
     }
     try {
-      await api(`/products/${selected.id}`, {
-        method: 'PATCH',
-        body: {
-          slug: motherSku,
-          variants: (selected.variants || []).map((v) => ({
-            id: v.id,
-            label: v.label,
-            sku: draftSkus[v.id] ?? v.sku,
-            price: v.price,
-            mrp: v.mrp,
-            stock: Number(draftStocks[v.id] || 0),
-          })),
-        },
-      });
-      notify('Inventory & SKUs updated');
+      const variants = selected.variants || [];
+      const targetStocks = { ...draftStocks };
+      if (variants.length > 0 && draftSum < totalAllowed) {
+        const firstId = variants[0].id;
+        targetStocks[firstId] = Number(targetStocks[firstId] ?? variants[0].stock ?? 0) + (totalAllowed - draftSum);
+      }
+      const updated = await Promise.all(
+        variants.map((v) =>
+          api(`/variants/${v.id}/stock`, {
+            method: 'PATCH',
+            body: { stock: Math.max(0, Math.round(Number(targetStocks[v.id] ?? v.stock ?? 0))) },
+          })
+        )
+      );
+      const updatedMap = Object.fromEntries(updated.map((u) => [u.id, u]));
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id !== selected.id
+            ? p
+            : {
+                ...p,
+                variants: (p.variants || []).map((v) =>
+                  updatedMap[v.id] ? { ...v, stock: updatedMap[v.id].stock } : v
+                ),
+              }
+        )
+      );
+      notify('Inventory stock updated');
       setSelected(null);
-      load();
+      await load();
     } catch (error) {
       setErr(error.message);
     }
@@ -886,7 +1320,7 @@ function InventoryView({ notify }) {
               for (let i = 1; i < lines.length; i++) {
                 const cols = lines[i].split(',').map((s) => s.replace(/^"|"$/g, '').trim());
                 if (!cols[0] || !cols[1]) continue;
-                await api(`/variants/${cols[0]}/stock`, { method: 'POST', body: { delta: Number(cols[1]), reason: 'IMPORT', note: cols[2] || 'CSV import' } }).catch(() => {});
+                await api(`/variants/${cols[0]}/stock`, { method: 'POST', body: { delta: Number(cols[1]), reason: 'IMPORT', note: cols[2] || 'CSV import' } }).catch(() => { });
                 count++;
               }
               notify(`Updated ${count} variant(s)`);
@@ -919,7 +1353,7 @@ function InventoryView({ notify }) {
                   <td style={{ fontSize: 13 }}>{(p.variants || []).map((v) => v.label).join(', ') || '—'}</td>
                   <td style={{ fontSize: 12, color: '#64748b' }}>{p.slug}</td>
                   <td style={{ fontSize: 12, color: '#64748b' }}>{p.hsn || p.id}</td>
-                  <td>{formatINR(p.minPrice)}</td>
+                  <td>{formatINR(p.minPrice > 0 ? p.minPrice : Math.min(...((p.variants || []).map((v) => Number(v.price) || 0).filter((n) => n > 0).concat([0]).slice(0, -1).length ? (p.variants || []).map((v) => Number(v.price) || 0).filter((n) => n > 0) : [0])))}</td>
                   <td style={{ fontWeight: 700, color: totalStock <= 5 ? '#dc2626' : '#0f172a' }}>
                     {totalStock} {totalStock <= 5 && <span style={{ fontSize: 11, background: '#fee2e2', color: '#dc2626', padding: '2px 6px', borderRadius: 6, marginLeft: 4 }}>LOW</span>}
                   </td>
@@ -951,13 +1385,27 @@ function InventoryView({ notify }) {
                 <input style={inputStyle} value={motherSkuCode} onChange={(e) => setMotherSkuCode(e.target.value)} />
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', background: '#f8fafc', padding: '10px 14px', borderRadius: 10, fontSize: 14 }}>
-              <span>Total Stock Limit: <strong>{totalAllowed}</strong></span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, background: '#f8fafc', padding: '10px 14px', borderRadius: 10, fontSize: 14 }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                Total Stock Limit:
+                <input
+                  type="number"
+                  min="0"
+                  style={{ ...inputStyle, width: 90, padding: '4px 8px', fontWeight: 700 }}
+                  value={totalAllowed}
+                  onChange={(e) => setTotalAllowed(Math.max(0, Number(e.target.value)))}
+                />
+              </label>
               <span style={{ color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}>Allocation: <strong>{draftSum}</strong></span>
             </div>
             {(err || draftSum > totalAllowed) && (
               <div style={{ background: '#fee2e2', color: '#dc2626', padding: '8px 12px', borderRadius: 8, fontSize: 13, fontWeight: 600 }}>
                 {err || `Limit reached: Allocation (${draftSum}) exceeds Total Stock Limit (${totalAllowed}).`}
+              </div>
+            )}
+            {!err && draftSum < totalAllowed && (
+              <div style={{ background: '#eff6ff', color: '#1d4ed8', padding: '8px 12px', borderRadius: 8, fontSize: 12, fontWeight: 500 }}>
+                Unallocated: <strong>{totalAllowed - draftSum}</strong> unit(s). Distribute them across variants below to update saved stock.
               </div>
             )}
             <div style={{ display: 'grid', gap: 8, maxHeight: 260, overflowY: 'auto' }}>
@@ -1267,7 +1715,7 @@ function CouponsView({ notify }) {
   const [form, setForm] = useState({ code: '', type: 'PERCENT', value: 10, minOrder: 49900, scope: 'ALL', scopeIds: [], isPublic: true, isActive: true });
   const load = () => {
     api('/coupons').then((r) => setCoupons(r.coupons || []));
-    api('/products').then((r) => setProducts(r.items || r.products || [])).catch(() => {});
+    api('/products').then((r) => setProducts(r.items || r.products || [])).catch(() => { });
   };
   useEffect(() => { load(); }, []);
 
@@ -1532,10 +1980,10 @@ function SettingsView({ notify }) {
   const [staff, setStaff] = useState([]);
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [staffForm, setStaffForm] = useState({ email: '', name: '', password: '', role: 'STAFF', accessLevel: 'VIEW_EDIT', permissions: ['dashboard', 'products', 'inventory', 'orders', 'track-order'] });
-  const loadStaff = () => api('/staff').then((r) => setStaff(r.staff || [])).catch(() => {});
+  const loadStaff = () => api('/staff').then((r) => setStaff(r.staff || [])).catch(() => { });
   useEffect(() => {
     api('/settings').then((r) => setSettings(r.settings || r));
-    api('/products').then((r) => setAllProducts(r.items || r.products || [])).catch(() => {});
+    api('/products').then((r) => setAllProducts(r.items || r.products || [])).catch(() => { });
     loadStaff();
   }, []);
 
