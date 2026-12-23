@@ -106,6 +106,12 @@ npm run dev               # http://localhost:3001
 
 Log in to the admin panel with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `backend/.env`.
 
+## Admin Dashboard & Inventory
+
+* **Sales Analytics Dashboard**: minimal UI with vibrant multi-color charts (Revenue Trend bar chart, Order Status donut chart, Order Volume area chart, and Payment Methods breakdown).
+* **Period Filters**: dropdown filter for **Daily**, **Monthly**, **Quarterly**, and **Custom** date ranges with smooth animated transitions and animated KPI counters.
+* **Inventory & Product Stock Editing**: edit total stock limits and per-variant allocations directly in the Inventory modal (`PATCH /v1/admin/variants/:id/stock`), with clear variant field labels (`Label`, `SKU`, `Price`, `MRP`, `Stock`) in the Add/Edit Product modal.
+
 In development:
 * **Customer OTP codes** are printed in the API terminal (`OTP_PROVIDER=console`).
 * **Online payments** run in test mode (`PAYMENT_PROVIDER=mock`).
