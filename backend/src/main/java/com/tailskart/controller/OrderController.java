@@ -45,7 +45,7 @@ public class OrderController {
         this.auth = auth;
     }
 
-    public record QuoteRequest(List<PricingService.LineInput> items, String couponCode, Enums.ShippingSpeed shippingSpeed, Integer redeemPoints) {}
+    public record QuoteRequest(List<PricingService.LineInput> items, String couponCode, Enums.ShippingSpeed shippingSpeed, Integer redeemPoints, String pincode) {}
 
     public record CreateOrderRequest(
             List<PricingService.LineInput> items,
@@ -80,7 +80,8 @@ public class OrderController {
         }
         resp.put("issues", List.of());
         resp.put("cod", Map.of("available", true));
-        resp.put("delivery", Map.of("serviceable", true, "deliverable", true, "sameDay", false, "etaDays", List.of(2, 4)));
+        boolean serviceable = settingsService.isPincodeServiceable(body.pincode());
+        resp.put("delivery", Map.of("serviceable", serviceable, "deliverable", serviceable, "sameDay", false, "etaDays", List.of(2, 4)));
         resp.put("points", Map.of("balance", c != null ? c.getPoints() : 0));
         return resp;
     }

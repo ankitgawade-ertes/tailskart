@@ -1,32 +1,22 @@
 # syntax=docker/dockerfile:1.7
-# ---------- deps ----------
-FROM node:22-alpine AS deps
-RUN apk add --no-cache openssl
+# ---------- Build Stage ----------
+FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN npm ci
+COPY pom.xml .
+RUN mvn dependency:go-offline -B
+COPY src ./src
+RUN mvn package -DskipTests -B
 
-# ---------- build ----------
-FROM deps AS build
-COPY . .
-RUN npx prisma generate && npm run build && npm prune --omit=dev
-
-# ---------- runtime ----------
-FROM node:22-alpine AS runtime
-RUN apk add --no-cache openssl tini
+# ---------- Runtime Stage ----------
+FROM eclipse-temurin:25-jre-alpine AS runtime
 WORKDIR /app
-ENV NODE_ENV=production \
-    PORT=4000 \
-    LOG_FORMAT=json
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/prisma ./prisma
-COPY --from=build --chown=node:node /app/scripts/start.mjs ./scripts/start.mjs
-COPY --from=build --chown=node:node /app/package.json ./package.json
-RUN mkdir -p /app/uploads /app/private-uploads && chown node:node /app/uploads /app/private-uploads
-USER node
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup \
+    && mkdir -p /app/uploads /app/private-uploads \
+    && chown -R appuser:appgroup /app
+COPY --from=build --chown=appuser:appgroup /app/target/*.jar app.jar
+USER appuser
 EXPOSE 4000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+ENV JAVA_TOOL_OPTIONS="-Xms256m -Xmx512m -XX:+UseG1GC"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
   CMD wget -qO- http://127.0.0.1:4000/health || exit 1
-ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "scripts/start.mjs"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
