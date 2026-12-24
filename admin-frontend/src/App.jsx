@@ -1270,7 +1270,7 @@ function InventoryView({ notify }) {
       const updated = await Promise.all(
         variants.map((v) =>
           api(`/variants/${v.id}/stock`, {
-            method: 'PATCH',
+            method: 'POST',
             body: { stock: Math.max(0, Math.round(Number(targetStocks[v.id] ?? v.stock ?? 0))) },
           })
         )

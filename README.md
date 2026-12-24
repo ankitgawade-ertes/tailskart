@@ -74,43 +74,12 @@ npm run dev
 - **Default Storefront OTP (dev/test mode):** `123456`
 - **Admin Portal Login:** `admin@gmail.com` / OTP `123456`
 - **Database:** `jdbc:postgresql://localhost:5432/tailskart` (configurable via `DATABASE_URL`, `DB_USER`, `DB_PASSWORD` in `backend/src/main/resources/application.yml`).
-npm install
-cp .env.example .env
-npm run db:local          # starts a local PostgreSQL on port 5433 — leave this terminal open
-```
-
-In a second terminal:
-
-```bash
-cd backend
-npx prisma migrate deploy
-npm run db:seed           # categories, breeds, 50 sample products, coupons, first admin
-npm run dev               # API on http://localhost:4000
-```
-
-```bash
-# 2. Storefront (third terminal)
-cd client-frontend
-npm install
-cp .env.example .env.local
-npm run dev               # http://localhost:3000
-```
-
-```bash
-# 3. Admin panel (fourth terminal)
-cd admin-frontend
-npm install
-cp .env.example .env.local
-npm run dev               # http://localhost:3001
-```
-
-Log in to the admin panel with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `backend/.env`.
 
 ## Admin Dashboard & Inventory
 
 * **Sales Analytics Dashboard**: minimal UI with vibrant multi-color charts (Revenue Trend bar chart, Order Status donut chart, Order Volume area chart, and Payment Methods breakdown).
 * **Period Filters**: dropdown filter for **Daily**, **Monthly**, **Quarterly**, and **Custom** date ranges with smooth animated transitions and animated KPI counters.
-* **Inventory & Product Stock Editing**: edit total stock limits and per-variant allocations directly in the Inventory modal (`PATCH /v1/admin/variants/:id/stock`), with clear variant field labels (`Label`, `SKU`, `Price`, `MRP`, `Stock`) in the Add/Edit Product modal.
+* **Inventory & Product Stock Editing**: edit total stock limits and per-variant allocations directly in the Inventory modal (`POST /v1/admin/variants/:id/stock`), with clear variant field labels (`Label`, `SKU`, `Price`, `MRP`, `Stock`) in the Add/Edit Product modal.
 
 In development:
 * **Customer OTP codes** are printed in the API terminal (`OTP_PROVIDER=console`).
