@@ -1402,7 +1402,7 @@ function InventoryView({ notify }) {
                   min="0"
                   style={{ ...inputStyle, width: 90, padding: '4px 8px', fontWeight: 700 }}
                   value={totalAllowed}
-                  onChange={(e) => setTotalAllowed(Math.max(0, Number(e.target.value)))}
+                  onChange={(e) => setTotalAllowed(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
                 />
               </label>
               <span style={{ color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}>Allocation: <strong>{draftSum}</strong></span>
@@ -1440,8 +1440,8 @@ function InventoryView({ notify }) {
                     type="number"
                     min="0"
                     style={{ ...inputStyle, width: 80 }}
-                    value={draftStocks[v.id] ?? 0}
-                    onChange={(e) => setDraftStocks({ ...draftStocks, [v.id]: Number(e.target.value) })}
+                    value={draftStocks[v.id] ?? ''}
+                    onChange={(e) => setDraftStocks({ ...draftStocks, [v.id]: e.target.value === '' ? '' : Math.max(0, Number(e.target.value)) })}
                   />
                 </div>
               ))}
@@ -1781,6 +1781,14 @@ function CouponsView({ notify }) {
   const create = async (e) => {
     e.preventDefault();
     setErr('');
+    if (form.type === 'PERCENT' && (Number(form.value) < 1 || Number(form.value) > 100)) {
+      setErr('Percentage discount must be between 1 and 100.');
+      return;
+    }
+    if (form.type === 'FLAT' && Number(form.value) < 1) {
+      setErr('Flat discount must be at least 1.');
+      return;
+    }
     try {
       if (editingId) {
         await api(`/coupons/${editingId}`, { method: 'PUT', body: form });

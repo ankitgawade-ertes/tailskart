@@ -138,7 +138,7 @@ public class PricingService {
         }
 
         int discount = switch (c.getType()) {
-            case PERCENT -> (eligibleSubtotal * c.getValue()) / 100;
+            case PERCENT -> (eligibleSubtotal * Math.min(100, Math.max(0, c.getValue()))) / 100;
             case FLAT -> Math.min(c.getValue(), eligibleSubtotal);
             case BXGY -> {
                 int buy = c.getBuyQty() != null ? c.getBuyQty() : 1;

@@ -128,11 +128,27 @@ public class AdminOpsController {
         return Map.of("days", days, "visits", 0, "orders", orderRepo.count(), "series", List.of());
     }
 
+    private void validateCoupon(Coupon c) {
+        if (c.getType() == Enums.CouponType.PERCENT) {
+            if (c.getValue() == null || c.getValue() < 1 || c.getValue() > 100) {
+                throw ApiException.badRequest("Percentage discount must be between 1 and 100");
+            }
+        } else if (c.getType() == Enums.CouponType.FLAT) {
+            if (c.getValue() == null || c.getValue() < 1) {
+                throw ApiException.badRequest("Flat discount must be at least 1");
+            }
+        }
+        if (c.getMinOrder() != null && c.getMinOrder() < 0) {
+            throw ApiException.badRequest("Minimum order cannot be negative");
+        }
+    }
+
     @PostMapping("/coupons")
     public Map<String, Object> createCoupon(@RequestBody Coupon body, HttpServletRequest req) {
         auth.requireAdmin(req, Enums.AdminRole.ADMIN);
         body.setId(null);
         body.setCode(body.getCode().trim().toUpperCase());
+        validateCoupon(body);
         return Map.of("coupon", couponRepo.save(body));
     }
 
@@ -149,6 +165,7 @@ public class AdminOpsController {
         if (body.getScopeIds() != null) c.setScopeIds(body.getScopeIds());
         if (body.getFirstOrderOnly() != null) c.setFirstOrderOnly(body.getFirstOrderOnly());
         c.setBadgeText(body.getBadgeText());
+        validateCoupon(c);
         return Map.of("coupon", couponRepo.save(c));
     }
 
