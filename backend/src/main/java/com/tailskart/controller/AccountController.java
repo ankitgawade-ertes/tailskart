@@ -87,10 +87,17 @@ public class AccountController {
 
     @GetMapping({"/me", "/auth/me"})
     public Map<String, Object> me(HttpServletRequest req) {
-        Customer c = auth.requireCustomer(req);
-        List<String> wishlist = wishlistRepo.findByCustomerIdOrderByCreatedAtDesc(c.getId())
-                .stream().map(WishlistItem::getProductId).toList();
-        return Map.of("customer", c, "wishlist", wishlist);
+        try {
+            Customer c = auth.requireCustomer(req);
+            List<String> wishlist = wishlistRepo.findByCustomerIdOrderByCreatedAtDesc(c.getId())
+                    .stream().map(WishlistItem::getProductId).toList();
+            return Map.of("customer", c, "wishlist", wishlist);
+        } catch (ApiException e) {
+            Map<String, Object> res = new java.util.HashMap<>();
+            res.put("customer", null);
+            res.put("wishlist", List.of());
+            return res;
+        }
     }
 
     @GetMapping("/me/summary")

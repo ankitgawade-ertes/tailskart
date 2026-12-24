@@ -1229,6 +1229,12 @@ function InventoryView({ notify }) {
 
   const load = () => api('/products?limit=100').then((r) => setProducts(r.items || []));
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e) => { if (e.key === 'Escape') setSelected(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected]);
 
   const openModal = (p) => {
     const map = {};
@@ -1268,12 +1274,15 @@ function InventoryView({ notify }) {
         targetStocks[firstId] = Number(targetStocks[firstId] ?? variants[0].stock ?? 0) + (totalAllowed - draftSum);
       }
       const updated = await Promise.all(
-        variants.map((v) =>
-          api(`/variants/${v.id}/stock`, {
+        variants.map((v) => {
+          const nextStock = Math.max(0, Math.round(Number(targetStocks[v.id] ?? v.stock ?? 0)));
+          const delta = nextStock - (v.stock ?? 0);
+          if (delta === 0) return Promise.resolve(v);
+          return api(`/variants/${v.id}/stock`, {
             method: 'POST',
-            body: { stock: Math.max(0, Math.round(Number(targetStocks[v.id] ?? v.stock ?? 0))) },
-          })
-        )
+            body: { delta, reason: 'ADJUST', note: 'Inventory modal update' },
+          }).then((r) => r.variant || r);
+        })
       );
       const updatedMap = Object.fromEntries(updated.map((u) => [u.id, u]));
       setProducts((prev) =>
@@ -1396,7 +1405,27 @@ function InventoryView({ notify }) {
                   onChange={(e) => setTotalAllowed(Math.max(0, Number(e.target.value)))}
                 />
               </label>
-              <span style={{ color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}>Allocation: <strong>{draftSum}</strong></span>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}>
+                Allocation:
+                <input
+                  type="number"
+                  min="0"
+                  style={{ ...inputStyle, width: 90, padding: '4px 8px', fontWeight: 700, color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}
+                  value={draftSum}
+                  onChange={(e) => {
+                    const nextTotal = Math.max(0, Number(e.target.value));
+                    const variants = selected.variants || [];
+                    if (variants.length === 0) return;
+                    if (variants.length === 1) {
+                      setDraftStocks({ ...draftStocks, [variants[0].id]: nextTotal });
+                      return;
+                    }
+                    const restSum = variants.slice(1).reduce((s, v) => s + Number(draftStocks[v.id] || 0), 0);
+                    const firstVal = Math.max(0, nextTotal - restSum);
+                    setDraftStocks({ ...draftStocks, [variants[0].id]: firstVal });
+                  }}
+                />
+              </label>
             </div>
             {(err || draftSum > totalAllowed) && (
               <div style={{ background: '#fee2e2', color: '#dc2626', padding: '8px 12px', borderRadius: 8, fontSize: 13, fontWeight: 600 }}>

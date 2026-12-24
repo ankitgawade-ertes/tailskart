@@ -46,7 +46,7 @@ public class CareController {
         return Map.of("appointment", apptRepo.save(body));
     }
 
-    @GetMapping("/appointments")
+    @GetMapping({"/appointments", "/me/appointments"})
     public Map<String, Object> listMyAppointments(HttpServletRequest req) {
         Customer c = auth.requireCustomer(req);
         return Map.of("appointments", apptRepo.findByCustomerIdOrderByCreatedAtDesc(c.getId()));
