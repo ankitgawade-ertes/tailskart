@@ -1,136 +1,17 @@
-name: CI/CD — Build, Push to ECR & Deploy Tailskart
+name: Trigger Infra CI/CD
 
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  id-token: write
-  contents: read
-
-concurrency:
-  group: tailskart-app-deploy
-  cancel-in-progress: false
-
-env:
-  AWS_REGION: us-east-1
-  ECR_REGISTRY: 228998979152.dkr.ecr.us-east-1.amazonaws.com
 
 jobs:
-  ci:
-    name: Build & Typecheck
+  trigger:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Java 25
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
-
-      - name: Compile Java Backend
-        working-directory: backend
-        run: mvn -B test-compile
-
-      - name: Set up Node 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Typecheck Client Frontend
-        working-directory: client-frontend
-        run: npm ci && npm run typecheck
-
-      - name: Build Admin Frontend
-        working-directory: admin-frontend
-        run: npm ci && npm run build
-
-  deploy:
-    name: Push to ECR & Deploy to EC2 (OIDC + SSM)
-    needs: ci
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Configure AWS Credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: arn:aws:iam::228998979152:role/tailskart-github-oidc-role
-          aws-region: us-east-1
-
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Build & Push Docker Images to ECR
-        env:
-          TAG: ${{ github.sha }}
+      - name: Notify tailskart-infra to build & deploy
         run: |
-          set -euo pipefail
-          SHORT_TAG="${TAG::7}"
-
-          docker buildx build --push \
-            -t "$ECR_REGISTRY/tailskart-api:$SHORT_TAG" \
-            -t "$ECR_REGISTRY/tailskart-api:latest" \
-            ./backend
-
-          docker buildx build --push \
-            --build-arg NEXT_PUBLIC_API_URL="" \
-            --build-arg NEXT_PUBLIC_SITE_URL="https://tailskart.com" \
-            -t "$ECR_REGISTRY/tailskart-web:$SHORT_TAG" \
-            -t "$ECR_REGISTRY/tailskart-web:latest" \
-            ./client-frontend
-
-          docker buildx build --push \
-            -t "$ECR_REGISTRY/tailskart-admin:$SHORT_TAG" \
-            -t "$ECR_REGISTRY/tailskart-admin:latest" \
-            ./admin-frontend
-
-      - name: Deploy Pre-built Images on EC2 via AWS SSM
-        run: |
-          set -euo pipefail
-          SHORT_TAG="${GITHUB_SHA::7}"
-          CMD_ID=$(aws ssm send-command \
-            --instance-ids "i-0b801a3a286dd48ba" \
-            --document-name "AWS-RunShellScript" \
-            --timeout-seconds 300 \
-            --parameters "commands=[
-              \"set -e\",
-              \"flock -x /tmp/tailskart-deploy.lock -c 'aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin $ECR_REGISTRY && cd /opt/tailskart-infra && IMAGE_TAG=$SHORT_TAG docker compose pull && IMAGE_TAG=$SHORT_TAG docker compose up -d && docker compose restart nginx && docker image prune -f'\"
-            ]" \
-            --query "Command.CommandId" --output text)
-          echo "SSM Command ID: $CMD_ID"
-          STATUS="Pending"
-          for i in $(seq 1 30); do
-            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "i-0b801a3a286dd48ba" --query "Status" --output text 2>/dev/null || echo "Pending")
-            echo "Poll $i: $STATUS"
-            if [ "$STATUS" != "Pending" ] && [ "$STATUS" != "InProgress" ] && [ "$STATUS" != "Delayed" ]; then
-              break
-            fi
-            sleep 10
-          done
-          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "i-0b801a3a286dd48ba" --query "StandardOutputContent" --output text
-          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "i-0b801a3a286dd48ba" --query "StandardErrorContent" --output text
-          test "$STATUS" = "Success"
-
-      - name: Post-Deploy Smoke Test
-        run: |
-          set -euo pipefail
-          for i in 1 2 3 4 5 6; do
-            if curl -fsS https://tailskart.com/v1/categories >/dev/null && curl -fsS https://tailskart.com/admin/ >/dev/null && curl -fsS https://tailskart.com >/dev/null; then
-              echo "All endpoints healthy!"
-              exit 0
-            fi
-            echo "Waiting for services to become ready ($i/6)..."
-            sleep 10
-          done
-          exit 1
+          curl -fsSL -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${{ secrets.INFRA_TRIGGER_TOKEN }}" \
+            https://api.github.com/repos/edpl-org/tailskart-infra/dispatches \
+            -d '{"event_type":"app-pushed"}'
