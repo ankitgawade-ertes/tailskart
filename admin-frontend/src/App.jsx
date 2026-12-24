@@ -1680,7 +1680,7 @@ function TrackOrderView({ notify }) {
 
 function CustomersView({ notify }) {
   const [customers, setCustomers] = useState([]);
-  const load = () => api('/customers').then((r) => setCustomers(r.customers || []));
+  const load = () => api('/customers').then((r) => setCustomers(r.items || r.customers || []));
   useEffect(() => { load(); }, []);
 
   const toggleBlock = async (c) => {
@@ -1714,7 +1714,7 @@ function CouponsView({ notify }) {
   const [products, setProducts] = useState([]);
   const [form, setForm] = useState({ code: '', type: 'PERCENT', value: 10, minOrder: 49900, scope: 'ALL', scopeIds: [], isPublic: true, isActive: true });
   const load = () => {
-    api('/coupons').then((r) => setCoupons(r.coupons || []));
+    api('/coupons').then((r) => setCoupons(r.items || r.coupons || []));
     api('/products').then((r) => setProducts(r.items || r.products || [])).catch(() => { });
   };
   useEffect(() => { load(); }, []);
@@ -1774,7 +1774,7 @@ function CouponsView({ notify }) {
     setErr('');
     try {
       if (editingId) {
-        await api(`/coupons/${editingId}`, { method: 'PATCH', body: form });
+        await api(`/coupons/${editingId}`, { method: 'PUT', body: form });
         notify('Coupon updated');
       } else {
         await api('/coupons', { method: 'POST', body: form });
@@ -1920,7 +1920,7 @@ function MessagesView({ notify }) {
   const [messages, setMessages] = useState([]);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const load = () => api('/messages').then((r) => setMessages(r.messages || []));
+  const load = () => api('/messages').then((r) => setMessages(r.items || r.messages || []));
   useEffect(() => { load(); }, []);
 
   const resolve = async (id) => {
