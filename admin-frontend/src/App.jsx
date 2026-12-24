@@ -1405,27 +1405,7 @@ function InventoryView({ notify }) {
                   onChange={(e) => setTotalAllowed(Math.max(0, Number(e.target.value)))}
                 />
               </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}>
-                Allocation:
-                <input
-                  type="number"
-                  min="0"
-                  style={{ ...inputStyle, width: 90, padding: '4px 8px', fontWeight: 700, color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}
-                  value={draftSum}
-                  onChange={(e) => {
-                    const nextTotal = Math.max(0, Number(e.target.value));
-                    const variants = selected.variants || [];
-                    if (variants.length === 0) return;
-                    if (variants.length === 1) {
-                      setDraftStocks({ ...draftStocks, [variants[0].id]: nextTotal });
-                      return;
-                    }
-                    const restSum = variants.slice(1).reduce((s, v) => s + Number(draftStocks[v.id] || 0), 0);
-                    const firstVal = Math.max(0, nextTotal - restSum);
-                    setDraftStocks({ ...draftStocks, [variants[0].id]: firstVal });
-                  }}
-                />
-              </label>
+              <span style={{ color: draftSum > totalAllowed ? '#dc2626' : '#0f172a' }}>Allocation: <strong>{draftSum}</strong></span>
             </div>
             {(err || draftSum > totalAllowed) && (
               <div style={{ background: '#fee2e2', color: '#dc2626', padding: '8px 12px', borderRadius: 8, fontSize: 13, fontWeight: 600 }}>
