@@ -1,29 +1,20 @@
 @echo off
-setlocal EnableDelayedExpansion
 title Tailskart Local Stopper
-
-set "TOOLS_DIR=%USERPROFILE%\tools"
-if exist "%TOOLS_DIR%\pgsql\bin" set "PATH=%TOOLS_DIR%\pgsql\bin;!PATH!"
-
 echo Stopping Tailskart Local Environment...
 
-:: 1. Stop Storefront (3000), Admin (3001), Backend (4000) by port
-for %%P in (3000 3001 4000) do (
-    for /f "tokens=5" %%A in ('netstat -ano ^| findstr ":%%P " ^| findstr "LISTENING"') do (
-        echo Stopping process on port %%P (PID %%A)...
-        taskkill /PID %%A /T /F >nul 2>&1
-    )
-)
-
-:: 2. Gracefully stop PostgreSQL (5432)
-if exist "%TOOLS_DIR%\pgdata\postmaster.pid" (
-    echo Stopping PostgreSQL gracefully...
-    pg_ctl.exe -D "%TOOLS_DIR%\pgdata" stop -m fast >nul 2>&1
-)
-for /f "tokens=5" %%A in ('netstat -ano ^| findstr ":5432 " ^| findstr "LISTENING"') do (
-    echo Stopping PostgreSQL on port 5432 (PID %%A)...
-    taskkill /PID %%A /T /F >nul 2>&1
-)
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$pgData = Join-Path $env:USERPROFILE 'tools\pgdata';" ^
+  "$pgCtl = Join-Path $env:USERPROFILE 'tools\pgsql\bin\pg_ctl.exe';" ^
+  "if ((Test-Path $pgCtl) -and (Test-Path (Join-Path $pgData 'postmaster.pid'))) { Write-Host 'Stopping PostgreSQL gracefully...'; & $pgCtl -D $pgData stop -m fast 2>$null };" ^
+  "foreach ($p in @(3000, 3001, 4000, 5432)) {" ^
+  "  Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object {" ^
+  "    Write-Host \"Stopping port $p (PID $_)...\";" ^
+  "    Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue" ^
+  "  }" ^
+  "};" ^
+  "Get-Process cmd -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*Tailskart*' -and $_.MainWindowTitle -notlike '*Stopper*' } | ForEach-Object {" ^
+  "  Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue" ^
+  "}"
 
 echo.
 echo All Tailskart local services stopped!
