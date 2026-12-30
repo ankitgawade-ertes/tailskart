@@ -111,8 +111,12 @@ if (Test-Path $schemaSql) {
     & psql -h 127.0.0.1 -p 5432 -U postgres -d tailskart -q -f $schemaSql | Out-Null
 }
 if (Test-Path $catalogSql) {
-    Write-Host "[4/6] Loading full Tailskart catalog into local DB..." -ForegroundColor Yellow
-    & psql -h 127.0.0.1 -p 5432 -U postgres -d tailskart -q -f $catalogSql | Out-Null
+    $prodCount = ('SELECT count(*) FROM "Product";' | & psql -h 127.0.0.1 -p 5432 -U postgres -d tailskart -tA 2>$null)
+    if ([int]$prodCount -le 2) {
+        Write-Host "[4/6] Loading full Tailskart catalog (27 categories, 111 products) into local DB..." -ForegroundColor Yellow
+        'TRUNCATE TABLE "Variant", "ProductImage", "Product", "Category", "Breed" CASCADE;' | & psql -h 127.0.0.1 -p 5432 -U postgres -d tailskart -q | Out-Null
+        & psql -h 127.0.0.1 -p 5432 -U postgres -d tailskart -v ON_ERROR_STOP=1 -q -f $catalogSql | Out-Null
+    }
 }
 Write-Host "[4/6] PostgreSQL & 'tailskart' DB ready." -ForegroundColor Green
 
