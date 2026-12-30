@@ -6,6 +6,9 @@ server:
 spring:
   application:
     name: tailskart-backend
+  sql:
+    init:
+      mode: always
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/tailskart}
     username: ${DB_USER:postgres}
