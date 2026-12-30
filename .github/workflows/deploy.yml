@@ -3,15 +3,25 @@ name: Trigger Infra CI/CD
 on:
   push:
     branches: [main]
+    paths:
+      - "backend/**"
+      - "client-frontend/**"
+      - "admin-frontend/**"
 
 jobs:
   trigger:
     runs-on: ubuntu-latest
     steps:
       - name: Notify tailskart-infra to build & deploy
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_TRIGGER_TOKEN }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
         run: |
+          jq -nc --arg b "$BEFORE_SHA" --arg a "$AFTER_SHA" \
+            '{event_type:"app-pushed",client_payload:{before:$b,after:$a}}' | \
           curl -fsSL -X POST \
             -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer ${{ secrets.INFRA_TRIGGER_TOKEN }}" \
+            -H "Authorization: Bearer $GH_TOKEN" \
             https://api.github.com/repos/edpl-org/tailskart-infra/dispatches \
-            -d '{"event_type":"app-pushed"}'
+            -d @-
