@@ -105,6 +105,15 @@ if ($dbExists -ne "1") {
     Write-Host "[4/6] Creating 'tailskart' database..." -ForegroundColor Yellow
     & createdb -h 127.0.0.1 -p 5432 -U postgres tailskart
 }
+$schemaSql = Join-Path $RepoRoot "backend\src\main\resources\schema.sql"
+$catalogSql = Join-Path $PSScriptRoot "dev-catalog.sql"
+if (Test-Path $schemaSql) {
+    & psql -h 127.0.0.1 -p 5432 -U postgres -d tailskart -q -f $schemaSql | Out-Null
+}
+if (Test-Path $catalogSql) {
+    Write-Host "[4/6] Loading full Tailskart catalog into local DB..." -ForegroundColor Yellow
+    & psql -h 127.0.0.1 -p 5432 -U postgres -d tailskart -q -f $catalogSql | Out-Null
+}
 Write-Host "[4/6] PostgreSQL & 'tailskart' DB ready." -ForegroundColor Green
 
 # 5. Frontend .env.local + npm install
