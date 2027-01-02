@@ -1,0 +1,43 @@
+name: PR Validation Check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-app:
+    name: Build & Typecheck (PR Gate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Compile Java Backend
+        run: mvn -B -f backend/pom.xml test-compile
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Typecheck Client Frontend
+        working-directory: client-frontend
+        run: npm ci && npx tsc --noEmit
+
+      - name: Build Admin Frontend
+        working-directory: admin-frontend
+        run: npm ci && npm run build
